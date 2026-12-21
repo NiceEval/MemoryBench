@@ -28,9 +28,9 @@ import type {
  * extraction 有终止失败。remem 0.6.47 的内部 memory AI 会再启动一个
  * Codex CLI，并固定传 `--ignore-user-config`；所以它不读 NiceEval Adapter 写进
  * `~/.codex/config.toml` 的自定义 provider/base URL，`remem model use auto` 也不能
- * 继承实验模型。现在 postSetup 用专用 wrapper 把 `openai_base_url` 以
- * CLI override 传进去，并显式钉住 memory model；preTeardown 在 25s 收尾预算内
- * 尽力排空 extraction，下一条 postSetup 会在 Agent 启动前继续收敛未完 retry。
+ * 继承实验模型。现在 before 用专用 wrapper 把 `openai_base_url` 以
+ * CLI override 传进去，并显式钉住 memory model；after 在 25s 收尾预算内
+ * 尽力排空 extraction，下一条 before 会在 Agent 启动前继续收敛未完 retry。
  * 丢失、终止失败、超时或零 memory-AI call 都会明确报错。
  *
  * 修复后单独重跑 toggl-cli 六段链为 5/6：03、04 从此前持续失败转为首次通过，06
@@ -49,7 +49,7 @@ import type {
  * 非 root 镜像修复；2026-08-09 的容器事件已证明当前复用成立。**
  * niceeval 文档写"题间 reset 不是整台 Sandbox 归零……`$HOME` 等 workdir 外状态会保留",实测
  * 在由 Eval Group 复用的 `dockerSandbox` 中,codexAgent 的
- * postSetup/preTeardown(Agent 级 Hook,每条 Attempt 一次)对 `$HOME` 的写入确实**不会
+ * before/after(Agent 级 Hook,每条 Attempt 一次)对 `$HOME` 的写入确实**不会
  * 存活到下一条 Attempt**——但**根因已定案:本仓库这份派生镜像当时没有声明 `USER`,
  * `docker run` 默认以 root 执行,而 niceeval Docker Sandbox 的文档化契约是「非 root 是
  * 预制环境自己的义务,不是 runner 的强加」(niceeval docs「Docker：从官方基线继续构建」)——
@@ -80,12 +80,12 @@ import type {
  * | 06-entry-invoice-monthly | **是**(同时回忆第 2、5 题两条规则) | **失败**——同样是未取整的原始值 |
  *
  * 模式非常干净:**不需要回忆的题全过,需要回忆的题全部以"就像完全没有记忆"的方式失败**——
- * 不是部分退化,是彻底没有前题信息。postSetup 的三件自查(hooks.json 双 hook、
+ * 不是部分退化,是彻底没有前题信息。before 的三件自查(hooks.json 双 hook、
  * mcp_servers.remem)每条 Attempt 都验证通过,`remem doctor`/`remem status` 结构性检查
  * 也从没报过错,说明**接线本身没问题**,问题出在 `$HOME/.remem/remem.db` 这份状态没能
  * 跨 Attempt 存活——每条 Attempt 拿到的都是一个全新、空的 `$HOME`(全新容器,不是同一容器
  * 被清空),`remem install` 每次都在从零建库,只是碰巧建库耗时和"检测到已存在"耗时差不多
- * (实测都在 900ms 上下),光看 postSetup 的执行时长完全看不出区别,这也是这个问题直到跑
+ * (实测都在 900ms 上下),光看 before 的执行时长完全看不出区别,这也是这个问题直到跑
  * 链式题才暴露的原因。
  *
  * 这批旧结果因此只能当 no-memory baseline 参考。Dockerfile r3 补了
@@ -142,7 +142,7 @@ import type {
 export const REMEM_VERSION = "0.6.47";
 
 // 2026-08-30 起 active compare 不再依赖历史派生镜像；原 ABI/构建记录保留作 provenance，
-// 当前由 rememPrepare() 在 NiceEval 官方 Codex 基底上声明式源码安装并进入 SetupPrefix cache。
+// 当前由 rememPrepare() 在 NiceEval 官方 Codex 基底上声明式源码安装并进入 Before Cache。
 
 /**
  * Dockerfile 本身的配方版本(与 remem 版本、base 镜像版本正交):派生镜像里"多做了什么"
@@ -199,7 +199,7 @@ function assertMemoryModel(memoryModel: string): void {
 }
 
 /**
- * 声明式安装层由 SetupPrefix cache 自动构建、发现和复用；只有后面的 extraction drain
+ * 声明式安装层由 Before Cache 自动构建、发现和复用；只有后面的 extraction drain
  * 因为依赖运行期队列状态而继续保留 callback。
  */
 export function rememPrepare(): SandboxAction {
@@ -232,11 +232,11 @@ const INSTALL_REMEM_CODEX_WRAPPER = [
 ].join("\n");
 
 /**
- * postSetup 的静态命令都用 `shell()` / `command()` 声明，因此
+ * before 的静态命令都用 `shell()` / `command()` 声明，因此
  * `niceeval exp ... --dry --commands` 能按生命周期顺序展示它们。这些步骤每条
  * Attempt 幂等收敛：重写同一 wrapper、重放 remem install、重申明 profile。
  */
-export function rememPostSetup(
+export function rememAgentBefore(
   memoryModel: string,
   codexBaseUrl: string,
   codexApiKey: string,
@@ -403,7 +403,7 @@ function rememDrainExtraction(
   };
 }
 
-export function rememPreTeardown(credentials: { baseUrl: string; apiKey: string }): SandboxCommand {
+export function rememAgentAfter(credentials: { baseUrl: string; apiKey: string }): SandboxCommand {
   return rememDrainExtraction(credentials, {
     timeoutMs: REMEM_TEARDOWN_DRAIN_TIMEOUT_MS,
     requireCapturedWork: true,
@@ -413,22 +413,22 @@ export function rememPreTeardown(credentials: { baseUrl: string; apiKey: string 
 /** Codex 主进程和 Remem Stop-hook worker 共用同一份实验凭据/代理路由。 */
 export function rememCodexConfig(
   memoryModel: string,
-): Pick<CodexConfig, "configFile" | "env" | "postSetup" | "preTeardown"> {
+): Pick<CodexConfig, "configFile" | "env" | "before" | "after"> {
   assertMemoryModel(memoryModel);
   const codexBaseUrl = requiredCodexBaseUrl();
   const codexApiKey = requiredCodexApiKey();
   const credentials = { baseUrl: codexBaseUrl, apiKey: codexApiKey };
   return {
     // remem 需要 [features] hooks = true 才能让 SessionStart/Stop 生效;mcp_servers 是
-    // Adapter 保留键,不写在这里——remem install 会在 postSetup 里自己往 config.toml 追加
+    // Adapter 保留键,不写在这里——remem install 会在 before 里自己往 config.toml 追加
     // [mcp_servers.remem],发生在 Adapter 自己的 setup(含保留键校验)完成之后,不冲突。
     configFile: "configs/codex/remem.toml",
     // apiKey 仍由 Codex Adapter 的专用通道注入；这里只增加 lifecycle worker
     // 必须继承的 base URL。NiceEval 对 env 值统一脱敏，dry plan 只显示 key。
     env: { CODEX_BASE_URL: codexBaseUrl },
-    postSetup: rememPostSetup(memoryModel, codexBaseUrl, codexApiKey),
-    preTeardown: [
-      rememPreTeardown(credentials),
+    before: rememAgentBefore(memoryModel, codexBaseUrl, codexApiKey),
+    after: [
+      rememAgentAfter(credentials),
       shell(
         [
           "set -eu",

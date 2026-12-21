@@ -1,6 +1,12 @@
 import { defineEval } from "niceeval";
 import { commandSucceeded } from "niceeval/expect";
 import { prepareRepo } from "../fixture.ts";
+import { loadText } from "niceeval/loaders";
+
+// 隐藏判据在发现期读入,内容进入这条 Eval 的身份;agent 结束后才写进 Sandbox。
+const hiddenProps = await loadText(new URL("tests/useCombobox/props.test.js", import.meta.url));
+const hiddenProps2 = await loadText(new URL("tests/useSelect/props.test.js", import.meta.url));
+const runTests = await loadText(new URL("tests/run-tests.sh", import.meta.url));
 
 // real fix: downshift PR #1587 (merge 87a8137e6c69d4d0086bd2a2b333367762ce477a),
 // which lands on top of BASE_COMMIT (its first parent). Bug: getHighlightedIndexOnOpen()
@@ -47,21 +53,9 @@ export default defineEval({
       )
       .then((turn) => turn.succeeded().orStop());
 
-    await t.sandbox.uploadFile(
-
-      new URL("tests/useCombobox/props.test.js", import.meta.url),
-
-      "src/hooks/useCombobox/__tests__/props.test.js",
-
-    );
-    await t.sandbox.uploadFile(
-      new URL("tests/useSelect/props.test.js", import.meta.url),
-      "src/hooks/useSelect/__tests__/props.test.js",
-    );
-    await t.sandbox.uploadFile(
-      new URL("tests/run-tests.sh", import.meta.url),
-      "tests/run-tests.sh",
-    );
+    await t.sandbox.writeText("src/hooks/useCombobox/__tests__/props.test.js", hiddenProps);
+    await t.sandbox.writeText("src/hooks/useSelect/__tests__/props.test.js", hiddenProps2);
+    await t.sandbox.writeText("tests/run-tests.sh", runTests);
 
     t.check(await t.sandbox.runCommand("bash", ["tests/run-tests.sh"]), commandSucceeded());
   },

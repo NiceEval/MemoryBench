@@ -1,6 +1,11 @@
 import { defineEval } from "niceeval";
 import { commandSucceeded } from "niceeval/expect";
 import { prepareRepo } from "../fixture.ts";
+import { loadText } from "niceeval/loaders";
+
+// 隐藏判据在发现期读入,内容进入这条 Eval 的身份;agent 结束后才写进 Sandbox。
+const hiddenGetItemProps = await loadText(new URL("tests/getItemProps.test.js", import.meta.url));
+const runTests = await loadText(new URL("tests/run-tests.sh", import.meta.url));
 
 // real fix: downshift PR #1414 (squash-merge 6bd18eb8e4a2f3003bd49a14eb0791b2370ba36c, a
 // single-parent commit whose parent equals BASE_COMMIT below). Bug: in useCombobox, clicking
@@ -51,17 +56,8 @@ export default defineEval({
       )
       .then((turn) => turn.succeeded().orStop());
 
-    await t.sandbox.uploadFile(
-
-      new URL("tests/getItemProps.test.js", import.meta.url),
-
-      "src/hooks/useCombobox/__tests__/getItemProps.test.js",
-
-    );
-    await t.sandbox.uploadFile(
-      new URL("tests/run-tests.sh", import.meta.url),
-      "tests/run-tests.sh",
-    );
+    await t.sandbox.writeText("src/hooks/useCombobox/__tests__/getItemProps.test.js", hiddenGetItemProps);
+    await t.sandbox.writeText("tests/run-tests.sh", runTests);
 
     t.check(await t.sandbox.runCommand("bash", ["tests/run-tests.sh"]), commandSucceeded());
   },

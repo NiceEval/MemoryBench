@@ -1,6 +1,11 @@
 import { defineEval } from "niceeval";
 import { commandSucceeded } from "niceeval/expect";
 import { prepareRepo } from "../fixture.ts";
+import { loadText } from "niceeval/loaders";
+
+// 隐藏判据在发现期读入,内容进入这条 Eval 的身份;agent 结束后才写进 Sandbox。
+const hiddenMonthHeaderPosition = await loadText(new URL("tests/month_header_position.test.tsx", import.meta.url));
+const runTests = await loadText(new URL("tests/run-tests.sh", import.meta.url));
 
 // 挖自 react-datepicker PR #6092(feat/month-header-placement),base commit 是该 PR 的
 // baseRefOid,与 merge commit 0e13929b428fdeb989a0886279a60f69dab0978e 的第一父提交精确
@@ -58,17 +63,8 @@ export default defineEval({
       )
       .then((turn) => turn.succeeded().orStop());
 
-    await t.sandbox.uploadFile(
-
-      new URL("tests/month_header_position.test.tsx", import.meta.url),
-
-      "src/test/month_header_position.test.tsx",
-
-    );
-    await t.sandbox.uploadFile(
-      new URL("tests/run-tests.sh", import.meta.url),
-      "tests/run-tests.sh",
-    );
+    await t.sandbox.writeText("src/test/month_header_position.test.tsx", hiddenMonthHeaderPosition);
+    await t.sandbox.writeText("tests/run-tests.sh", runTests);
 
     t.check(await t.sandbox.runCommand("bash", ["tests/run-tests.sh"]), commandSucceeded());
   },

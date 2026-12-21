@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Vercel 报告构建:本仓库跳过完整评测依赖安装，在 /tmp 安装静态站所需的
-# 最新稳定版 NiceEval + Effect + Astro，再把 node_modules 链回仓库根。Query CLI 仅在可信
-# build 进程读取 Record，最终 site/ 只包含 MemoryBench 自己的 HTML/CSS。
+# 固定版本 NiceEval + Effect + Astro，再把 node_modules 链回仓库根。站点在可信 build 进程里
+# 通过 niceeval/inspection/host 读取 Record，最终 site/ 只包含 MemoryBench 自己的 HTML/CSS。
+# 版本必须与 package.json 的 niceeval / effect / astro 一致，保证构建可复现。
 set -euo pipefail
 
 REPO="$PWD"
@@ -11,9 +12,11 @@ mkdir -p "$BUILD_DIR"
 cd "$BUILD_DIR"
 npm init -y >/dev/null
 npm install --no-audit --no-fund \
-  effect@4.0.0-rc.112 \
+  effect@4.1.4 \
   astro@7.2.9 \
-  niceeval@latest
+  react@19.2.7 \
+  react-dom@19.2.7 \
+  niceeval@0.23.1-canary.183
 
 # Vercel 的 build cache 会把上一次部署的 node_modules 原样恢复到仓库根(里面是旧版
 # niceeval),ln -sfn 对已存在的目录会把链接建到目录内部而不是替换它——必须先清掉。

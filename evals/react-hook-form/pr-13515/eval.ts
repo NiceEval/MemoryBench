@@ -1,6 +1,12 @@
 import { defineEval } from "niceeval";
 import { commandSucceeded } from "niceeval/expect";
 import { prepareRepo } from "../fixture.ts";
+import { loadText } from "niceeval/loaders";
+
+// 隐藏判据在发现期读入,内容进入这条 Eval 的身份;agent 结束后才写进 Sandbox。
+const hiddenDeepEqual = await loadText(new URL("tests/deepEqual.test.ts", import.meta.url));
+const hiddenUseForm = await loadText(new URL("tests/useForm.test.tsx", import.meta.url));
+const runTests = await loadText(new URL("tests/run-tests.sh", import.meta.url));
 
 // 挖自真实合入 PR react-hook-form/react-hook-form#13515(不让被测 agent 看到 PR 号/commit/URL):
 // deepEqual() 的循环引用防护把「已访问过的对象」全塞进一个共享 WeakSet,只要本次比较里任何一侧
@@ -58,18 +64,9 @@ export default defineEval({
       .then((turn) => turn.succeeded().orStop());
 
     // 真实仓库路径:覆盖掉 agent 可能留下的任何版本,判分对齐上游隐藏测试。
-    await t.sandbox.uploadFile(
-      new URL("tests/deepEqual.test.ts", import.meta.url),
-      "src/__tests__/utils/deepEqual.test.ts",
-    );
-    await t.sandbox.uploadFile(
-      new URL("tests/useForm.test.tsx", import.meta.url),
-      "src/__tests__/useForm.test.tsx",
-    );
-    await t.sandbox.uploadFile(
-      new URL("tests/run-tests.sh", import.meta.url),
-      "tests/run-tests.sh",
-    );
+    await t.sandbox.writeText("src/__tests__/utils/deepEqual.test.ts", hiddenDeepEqual);
+    await t.sandbox.writeText("src/__tests__/useForm.test.tsx", hiddenUseForm);
+    await t.sandbox.writeText("tests/run-tests.sh", runTests);
 
     t.check(await t.sandbox.runCommand("bash", ["tests/run-tests.sh"]), commandSucceeded());
   },

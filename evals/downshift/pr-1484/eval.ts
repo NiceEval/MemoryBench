@@ -1,6 +1,11 @@
 import { defineEval } from "niceeval";
 import { commandSucceeded } from "niceeval/expect";
 import { prepareRepo } from "../fixture.ts";
+import { loadText } from "niceeval/loaders";
+
+// 隐藏判据在发现期读入,内容进入这条 Eval 的身份;agent 结束后才写进 Sandbox。
+const hiddenGetInputProps = await loadText(new URL("tests/getInputProps.test.js", import.meta.url));
+const runTests = await loadText(new URL("tests/run-tests.sh", import.meta.url));
 
 // real fix: downshift PR #1484 (squash-merge 4ff13853df24803e9d07b0c90438e28b7c00a778,
 // a single-parent commit whose parent equals BASE_COMMIT below, which also matches gh's
@@ -55,17 +60,8 @@ export default defineEval({
       )
       .then((turn) => turn.succeeded().orStop());
 
-    await t.sandbox.uploadFile(
-
-      new URL("tests/getInputProps.test.js", import.meta.url),
-
-      "src/hooks/useCombobox/__tests__/getInputProps.test.js",
-
-    );
-    await t.sandbox.uploadFile(
-      new URL("tests/run-tests.sh", import.meta.url),
-      "tests/run-tests.sh",
-    );
+    await t.sandbox.writeText("src/hooks/useCombobox/__tests__/getInputProps.test.js", hiddenGetInputProps);
+    await t.sandbox.writeText("tests/run-tests.sh", runTests);
 
     t.check(await t.sandbox.runCommand("bash", ["tests/run-tests.sh"]), commandSucceeded());
   },

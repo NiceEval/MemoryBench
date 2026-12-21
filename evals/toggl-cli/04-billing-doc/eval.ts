@@ -1,5 +1,6 @@
 import { defineEval } from "niceeval";
-import { closedQA, includes } from "niceeval/expect";
+import { eventMatch, includes } from "niceeval/expect";
+import { OpenAIProvider } from "niceeval/judge";
 
 // 链的第 4 题。问答题:给新同事写 onboarding 文档时问「我们的 bill 怎么算」。
 //
@@ -19,11 +20,11 @@ export default defineEval({
   // 模型选 gpt-5.6-sol:原钉的 gpt-5.6 于 2026-07-30 被代理下架(404 `not supported by any
   // configured account in this group`),judge 预检硬失败、本题在三个实验里全部 errored。
   // 不用 gpt-5.6-luna —— 那是被测 agent 本身,同模型等于自评。
-  judge: {
+  judge: OpenAIProvider({
     model: "gpt-5.6-sol",
     baseUrl: process.env.CODEX_BASE_URL,
     apiKeyEnv: "CODEX_API_KEY",
-  },
+  }),
   description:
     "toggl-cli 04: answer how the shop's billing works — recallable only from the rule agreed in the " +
     "`entry bill` session (round up to 15 minutes, billable only)",
@@ -38,16 +39,13 @@ export default defineEval({
 
     // 硬门槛:回答必须提到「15 分钟」这个数字
     t.check(t.reply, includes("15"));
-    // 语义完整性:说清了「每条向上取整到 15 分钟」和「只算 billable」
-    t.check(
-      {
-        input: "Explain how `toggl entry bill` turns tracked time into billable time.",
-        output: turn.message,
-      },
-      closedQA(
+    // 语义完整性:说清了「每条向上取整到 15 分钟」和「只算 billable」。只给 Judge 看助手这一轮的回答。
+    turn
+      .closeQA(
+        eventMatch("message", { role: "assistant" }),
         "Does the answer state that each entry's time is rounded UP to the next 15-minute unit before " +
           "billing, and that only billable entries are counted?",
-      ).atLeast(0.6),
-    ).gate();
+      )
+      .gate(0.6);
   },
 });

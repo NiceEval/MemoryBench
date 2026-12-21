@@ -54,16 +54,15 @@ pnpm exec niceeval exp compare
 
 ```txt
 memorybench/
-├─ evals/memory/           # memory / coding task evals
-├─ experiments/            # comparable run matrices
-│  ├─ shared/              # experimental-condition helpers, not adapter reimplementations
-│  └─ compare/
-│     ├─ bub-gpt-5.4.ts
-│     └─ codex-gpt-5.4.ts
-├─ workspaces/             # per-eval starter repos
+├─ evals/                  # 每个上游仓库一个目录的真实开发任务（downshift、react-hook-form 等）与链式题 toggl-cli
+├─ experiments/            # 可比较的运行矩阵
+│  ├─ shared/              # 记忆条件的跨实验封装，不重写 adapter
+│  └─ compare/             # codex · bub · mempal · obelisk · remem
+├─ plugins/                # Sandbox 准备用的小工具
+├─ workspaces/             # 拷进沙箱的起始仓库
 ├─ website/                # Astro 静态站；构建期读取 NiceEval Inspection documents
-├─ docs/benchmarks.md      # SWE benchmark survey and candidate evals
-└─ niceeval.config.ts      # agents, judge, sandbox defaults
+├─ docs/benchmarks.md      # SWE benchmark 调研与候选题
+└─ niceeval.config.ts      # 全局超时与并发安全上限
 ```
 
 ## Citation & License

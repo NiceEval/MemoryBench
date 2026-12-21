@@ -1,6 +1,11 @@
 import { defineEval } from "niceeval";
 import { commandSucceeded } from "niceeval/expect";
 import { prepareRepo } from "../fixture.ts";
+import { loadText } from "niceeval/loaders";
+
+// 隐藏判据在发现期读入,内容进入这条 Eval 的身份;agent 结束后才写进 Sandbox。
+const hiddenTooltipAnchorSelection = await loadText(new URL("tests/tooltip-anchor-selection.spec.js", import.meta.url));
+const runTests = await loadText(new URL("tests/run-tests.sh", import.meta.url));
 
 // real fix: react-tooltip PR #1282 (merge 5bc1fe6ad7a42defa1a5ae05b953641f5b2dc227),
 // which lands on top of BASE_COMMIT (its first parent, == baseRefOid here). Bug: the
@@ -50,17 +55,8 @@ export default defineEval({
       )
       .then((turn) => turn.succeeded().orStop());
 
-    await t.sandbox.uploadFile(
-
-      new URL("tests/tooltip-anchor-selection.spec.js", import.meta.url),
-
-      "src/test/tooltip-anchor-selection.spec.js",
-
-    );
-    await t.sandbox.uploadFile(
-      new URL("tests/run-tests.sh", import.meta.url),
-      "tests/run-tests.sh",
-    );
+    await t.sandbox.writeText("src/test/tooltip-anchor-selection.spec.js", hiddenTooltipAnchorSelection);
+    await t.sandbox.writeText("tests/run-tests.sh", runTests);
 
     t.check(await t.sandbox.runCommand("bash", ["tests/run-tests.sh"]), commandSucceeded());
   },

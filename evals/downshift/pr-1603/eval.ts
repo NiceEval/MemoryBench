@@ -1,6 +1,12 @@
 import { defineEval } from "niceeval";
 import { commandSucceeded } from "niceeval/expect";
 import { prepareRepo } from "../fixture.ts";
+import { loadText } from "niceeval/loaders";
+
+// 隐藏判据在发现期读入,内容进入这条 Eval 的身份;agent 结束后才写进 Sandbox。
+const hiddenUseComboboxGetItemProps = await loadText(new URL("tests/useCombobox-getItemProps.test.js", import.meta.url));
+const hiddenUseSelectGetItemProps = await loadText(new URL("tests/useSelect-getItemProps.test.js", import.meta.url));
+const runTests = await loadText(new URL("tests/run-tests.sh", import.meta.url));
 
 // real fix: downshift PR #1603 (squash-merge ee2a828ac70035c1e6156523b72c11abae4c07e4,
 // a single-parent commit whose parent equals BASE_COMMIT below). Bug: getItemProps() in
@@ -45,21 +51,9 @@ export default defineEval({
       )
       .then((turn) => turn.succeeded().orStop());
 
-    await t.sandbox.uploadFile(
-
-      new URL("tests/useCombobox-getItemProps.test.js", import.meta.url),
-
-      "src/hooks/useCombobox/__tests__/getItemProps.test.js",
-
-    );
-    await t.sandbox.uploadFile(
-      new URL("tests/useSelect-getItemProps.test.js", import.meta.url),
-      "src/hooks/useSelect/__tests__/getItemProps.test.js",
-    );
-    await t.sandbox.uploadFile(
-      new URL("tests/run-tests.sh", import.meta.url),
-      "tests/run-tests.sh",
-    );
+    await t.sandbox.writeText("src/hooks/useCombobox/__tests__/getItemProps.test.js", hiddenUseComboboxGetItemProps);
+    await t.sandbox.writeText("src/hooks/useSelect/__tests__/getItemProps.test.js", hiddenUseSelectGetItemProps);
+    await t.sandbox.writeText("tests/run-tests.sh", runTests);
 
     t.check(await t.sandbox.runCommand("bash", ["tests/run-tests.sh"]), commandSucceeded());
   },

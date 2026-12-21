@@ -15,7 +15,7 @@ const STATEFUL_GROUP_LIFETIME_MS = 5 * 60 * 60_000;
 
 // codex-remem 变体:同模型,只多一层 remem 记忆条件——官方 codex 集成
 // (SessionStart/Stop hook 读写 + `remem mcp` server)。二进制从源码以
-// `--no-default-features` 安装到官方 Codex 基底的声明式 SetupPrefix；feature-hash
+// `--no-default-features` 安装到官方 Codex 基底的声明式 Before Cache；feature-hash
 // embedding 降级不影响捕获/蒸馏路径，完整背景见 experiments/shared/remem.ts 文件头。
 // 对照 codex.ts 看 pass 率与效率(时间/token/重复失败命令)的差异。
 //
@@ -32,7 +32,7 @@ export default defineExperiment({
   evals: ["react-hook-form/", "react-datepicker/", "downshift/", "react-tooltip/", "yet-another-react-lightbox/", "toggl-cli/"],
   description: "codex · gpt-5.6-luna · remem",
   labels: { line: "codex", memory: "remem" }, // 报告坐标必须随 sealed Run 保存，网页不读取私有 flags
-  agent: codexAgent(rememCodexConfig(MODEL)),
+  adapter: codexAgent({ ...rememCodexConfig(MODEL), checkEndpoint: true }),
   flags: rememFlags(MODEL),
   model: MODEL,
   // 每次借出前，NiceEval 要求剩余 TTL 足以覆盖本条 Attempt 的 30 分钟上限和 cleanup；
@@ -41,7 +41,7 @@ export default defineExperiment({
   sandbox: dockerSandbox({ source: { type: "image", image: CODEX_BASE_IMAGE }, lifetimeMs: STATEFUL_GROUP_LIFETIME_MS, pathPrepend: ["/usr/local/bin"] })
     .before(memorybenchBaseSetup("codex"))
     .before(rememPrepare()),
-  // 复用:remem 安装层由 SetupPrefix cache 管理。postSetup 的 `remem install --target codex` 在残留 $HOME
+  // 复用:remem 安装层由 Before Cache 管理。Agent before 的 `remem install --target codex` 在残留 $HOME
   // 上幂等重放(2026-08-04 手工验证过两遍:key/db 显示 existing、mcp_servers.remem 不重复写)。
   earlyExit: false,
   // Group 内沿实际执行历史积累本地状态；不同仓库家族使用独立 Sandbox 并行推进。

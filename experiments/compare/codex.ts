@@ -9,7 +9,7 @@ export default defineExperiment({
   evals: ["react-hook-form/", "react-datepicker/", "downshift/", "react-tooltip/", "yet-another-react-lightbox/", "toggl-cli/"],
   description: "codex · gpt-5.6-luna",
   labels: { line: "codex", memory: "baseline" },  // 报告坐标必须随 sealed Run 保存，网页不读取私有 flags
-  agent: codexAgent(),
+  adapter: codexAgent({ checkEndpoint: true }),
   flags: { memory: "baseline" },
   model: "gpt-5.6-luna", // → ctx.model → niceeval codex adapter 写进 config.toml 的 model 行
   // Eval Group 拥有复用边界；派生镜像只修复非 root Node runtime 安装权限。

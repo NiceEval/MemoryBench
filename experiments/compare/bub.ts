@@ -22,8 +22,8 @@ export default defineExperiment({
   description: "bub · gpt-5.6-luna",
   labels: { line: "bub", memory: "baseline" },  // 报告坐标必须随 sealed Run 保存，网页不读取私有 flags
   // 显式共用 CODEX_* 代理，保证两条 baseline 的模型与上游服务一致。
-  agent: bubAgent({
-    apiBase: process.env.CODEX_BASE_URL,
+  adapter: bubAgent({
+    baseUrl: process.env.CODEX_BASE_URL,
     apiKey: process.env.CODEX_API_KEY,
   }),
   flags: { memory: "baseline" },

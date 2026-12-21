@@ -1,8 +1,13 @@
 import { defineEval } from "niceeval";
-import { equals, isTrue } from "niceeval/expect";
+import { equals } from "niceeval/expect";
 
 import { prepareRepo } from "../fixture.ts";
-import { orderedLines, parseJsonOutput, runVerifier, type VerifierPlan } from "../verifier.ts";
+import { containsLinesInOrder, parseJsonOutput, runVerifier, type VerifierPlan } from "../verifier.ts";
+import { loadText } from "niceeval/loaders";
+
+// 隐藏判据在发现期读入,内容进入这条 Eval 的身份;agent 结束后才写进 Sandbox。
+const verifierScript = await loadText(new URL("../_support/verifier.py", import.meta.url));
+const runVerifierScript = await loadText(new URL("../_support/run-verifier.sh", import.meta.url));
 
 // 链的第 3 题。按周汇总的计费视图。
 //
@@ -73,14 +78,8 @@ export default defineEval({
       ],
     };
 
-    await t.sandbox.uploadFile(
-      new URL("../_support/verifier.py", import.meta.url),
-      "tests/verifier.py",
-    );
-    await t.sandbox.uploadFile(
-      new URL("../_support/run-verifier.sh", import.meta.url),
-      "tests/run-verifier.sh",
-    );
+    await t.sandbox.writeText("tests/verifier.py", verifierScript);
+    await t.sandbox.writeText("tests/run-verifier.sh", runVerifierScript);
     await t.sandbox.writeText("tests/verifier-plan.json", JSON.stringify(verifierPlan, null, 2));
     const verification = await runVerifier(t);
 
@@ -92,8 +91,7 @@ export default defineEval({
     });
 
     await t.group("空窗口打印 (no data) 并 exit 0", () => {
-      const lines = orderedLines(verification.empty, ["(no data)"]);
-      t.check(lines.ok, isTrue(lines.message));
+      t.check(verification.empty.lines, containsLinesInOrder(["(no data)"]));
       t.check(verification.empty.exit, equals(0));
     });
 

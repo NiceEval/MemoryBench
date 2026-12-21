@@ -9,7 +9,7 @@ import {
 export const BUB_BASE_IMAGE = NICEEVAL_BUB_DOCKER_IMAGE;
 export const CODEX_BASE_IMAGE = NICEEVAL_CODEX_DOCKER_IMAGE;
 
-/** Active compare 的公共 SetupPrefix：从官方镜像声明式收敛 fixture 工具契约。 */
+/** Active compare 的公共 Before Cache：从官方镜像声明式收敛 fixture 工具契约。 */
 export function memorybenchBaseSetup(agent: "bub" | "codex"): SandboxAction {
   const packages = agent === "codex"
     ? "python3 curl ca-certificates build-essential pkg-config libssl-dev"

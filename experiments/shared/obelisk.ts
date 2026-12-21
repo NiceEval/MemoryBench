@@ -16,10 +16,10 @@ import type { SandboxAction, SandboxCommand } from "niceeval/sandbox";
  * Attempt 压根没有分到同一个物理容器,`$HOME` 自然每次都是全新的。** 保留 `/opt` 归档这层
  * 设计不是因为它绕开了一个真实的 `$HOME` 重置行为,而是因为 Eval Group 的 Docker 复用一旦真正生效
  * (本仓库已修复,见下),`$HOME` 就会跨 Attempt 天然存活,`/opt` 归档反而是不必要的额外
- * 复杂度——**但目前仍保留这套 `/opt` 机制**,因为 `preTeardown`/`postSetup` 对 `$HOME` 的
+ * 复杂度——**但目前仍保留这套 `/opt` 机制**,因为 `after`/`before` 对 `$HOME` 的
  * 读写时序仍需要一次真实的多 Attempt 复用批次验证,归档层作为不依赖这次验证结论的后备路径,
- * 拆除留到那次验证之后。`preTeardown` 把每条 Attempt 写下的会话搬进 `/opt` 下这个 codex 不会
- * 碰的目录，下一条 Attempt 的 `postSetup` 再搬回新 `~/.codex/sessions`。本条件**不做跨 run
+ * 拆除留到那次验证之后。`after` 把每条 Attempt 写下的会话搬进 `/opt` 下这个 codex 不会
+ * 碰的目录，下一条 Attempt 的 `before` 再搬回新 `~/.codex/sessions`。本条件**不做跨 run
  * 回存**——每次全新 Invocation 从零开始，归档目录本身也在物理沙箱销毁时一并消失，没有
  * mempal 那种 host 侧 checkpoint tgz，也没有 nowledge 那种远程库；Eval Group 的 Docker
  * lane 只保证组内串行共享物理 Sandbox。当前没有业务顺序 API，归档只能代表实际发生过的
@@ -78,18 +78,18 @@ import type { SandboxAction, SandboxCommand } from "niceeval/sandbox";
  * `overview({ limit: 6 })` 的 `session_total: 1`——只看到它自己这一条会话，前面 4 条已完成、
  * 每条跑了几分钟的 Attempt 一条都不在。经验定位分几步（不读源码，只观察沙箱运行时状态）：
  *
- * 1. 给 `codexAgent({ preTeardown })` 挂探针，agent 回合结束后跑
+ * 1. 给 `codexAgent({ after })` 挂探针，agent 回合结束后跑
  *    `find "$HOME/.codex/sessions"` + `echo HOME=$HOME`，结果用 `ctx.diagnostic(...)` 报告——
  *    两条连续 Attempt 的探针都显示 `HOME=/root`（同一路径），但 `~/.codex/sessions` 下只有
  *    当前 Attempt 自己的 rollout 文件——上一条 Attempt 几分钟前写下的那份已经不在了。
- * 2. 用 `codexAgent({ postSetup })` 探针（记录会话数）确认：第 2 条 Attempt 的
- *    `postSetup` 一开始就已经看到 `~/.codex/sessions` 是空的，早于任何可见的 shell 命令。
- * 3. 按「归档目录挪到 `$HOME` 之外的 `/opt`」接了一版方案冒烟，同样落空：`preTeardown` 里
+ * 2. 用 `codexAgent({ before })` 探针（记录会话数）确认：第 2 条 Attempt 的
+ *    `before` 一开始就已经看到 `~/.codex/sessions` 是空的，早于任何可见的 shell 命令。
+ * 3. 按「归档目录挪到 `$HOME` 之外的 `/opt`」接了一版方案冒烟，同样落空：`after` 里
  *    单纯 `date +%s%N >> /opt/obelisk-marker.txt` 写一个标记文件，下一条 Attempt 的
- *    `postSetup` 用 `cat` 读同一路径，报 `No such file or directory`——`/opt` 与 `$HOME`
+ *    `before` 用 `cat` 读同一路径，报 `No such file or directory`——`/opt` 与 `$HOME`
  *    表现完全一致。
  *
- * 当时（步骤 1-3 发生时）把这一组现象解释成「agent 级 `postSetup`/`preTeardown` 钩子之间，
+ * 当时（步骤 1-3 发生时）把这一组现象解释成「agent 级 `before`/`after` 钩子之间，
  * 哪怕报告的是同一个 `$HOME=/root`，跨 Attempt 也完全不共享任何文件系统写入」，并作为候选
  * 上游 feature request 上报（怀疑是 codex adapter 自己更强的 per-attempt 隔离，且没有文档
  * 说明）。**这个解释是错的，已被同一天晚些时候的排查推翻。** 真正的根因浅得多、也好修得多：
@@ -124,7 +124,7 @@ export const OBELISK_VERSION = "0.2.2";
 const OBELISK_SKILL_REVISION = "f618952b1e366a2cc7b86525347fafd654091854";
 
 // 2026-08-30 起 active compare 直接引用 NiceEval 官方 Codex 镜像；下方派生镜像段落仅保留
-// 历史诊断 provenance。当前安装、权限修正与探针由 SandboxAction + SetupPrefix cache 承担。
+// 历史诊断 provenance。当前安装、权限修正与探针由 SandboxAction + Before Cache 承担。
 
 /**
  * 本地派生镜像：`scripts/obelisk-docker/Dockerfile` 从官方 `niceeval/codex:0.144.1-r4`
@@ -179,7 +179,7 @@ export function obeliskFlags(): Record<string, string> {
 const SESSION_ARCHIVE_DIR = "$HOME/.obelisk-session-archive";
 
 /**
- * `preTeardown`:agent 回合结束、`$HOME` 被重置之前，把这条 Attempt 写下的 rollout jsonl
+ * `after`:agent 回合结束、`$HOME` 被重置之前，把这条 Attempt 写下的 rollout jsonl
  * 复制进归档目录。会话文件名带 session UUID，同名不会冲突，重复复制是幂等的——每条 Attempt
  * 结束时归档目录会包含它自己加上之前所有 Attempt 已归档过的会话。
  */
@@ -197,7 +197,7 @@ export function obeliskArchiveSessions(): SandboxCommand {
 }
 
 /**
- * `postSetup`:codex 的 agent setup 这时已经重置了 `$HOME`（`~/.codex/sessions` 随之清空），
+ * `before`:codex 的 agent setup 这时已经重置了 `$HOME`（`~/.codex/sessions` 随之清空），
  * agent 回合开始前把归档找回来——把之前所有 Attempt 累积的会话重新摆回 obelisk 固定索引的
  * 路径，让这条 Attempt 的 agent 能查到自己之前跑过的题。首条 Attempt 归档目录还是空的，`cp`
  * 没内容可复制，正常跳过。
@@ -246,10 +246,10 @@ export function obeliskProbe(): SandboxAction {
 }
 
 /** Obelisk 的 Skill 与 session hooks 直接属于官方 Codex Agent factory。 */
-export function obeliskCodexConfig(): Pick<CodexConfig, "skills" | "postSetup" | "preTeardown"> {
+export function obeliskCodexConfig(): Pick<CodexConfig, "skills" | "before" | "after"> {
   return {
     skills: [obeliskSkill],
-    postSetup: [obeliskRestoreSessions()],
-    preTeardown: [obeliskArchiveSessions()],
+    before: [obeliskRestoreSessions()],
+    after: [obeliskArchiveSessions()],
   };
 }

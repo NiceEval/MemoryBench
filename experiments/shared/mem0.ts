@@ -1,8 +1,7 @@
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { ExperimentFatalError } from "niceeval";
+import { ExperimentFatalError, resolveEnvCredential } from "niceeval";
 import { shared } from "niceeval/adapter";
 import type { CodexConfig, CodexPluginSpec, McpServer, SkillSpec } from "niceeval/adapter";
+import { secretEnvFile, shellQuote } from "niceeval/sandbox";
 import type { SandboxCommand, SandboxCommandContext, SandboxCommandTarget } from "niceeval/sandbox";
 
 /**
@@ -20,9 +19,14 @@ import type { SandboxCommand, SandboxCommandContext, SandboxCommandTarget } from
  * 2. factory 再写一份带 `Authorization: Token …` 的 HTTP MCP(niceeval 的 `mcpServers.headers`
  *    形态)——**不**依赖 `bearer_token_env_var`,因为 `codexAgent` 的 `send()` 只注入
  *    `CODEX_API_KEY`,沙箱进程里没有 `MEM0_API_KEY`(候选上游 FR:adapter 支持额外 env);
- * 3. postSetup 跑官方 `install_codex_hooks.py`,再剥掉插件自带的 bearer_token MCP 段避免重复,
+ * 3. Agent before 跑官方 `install_codex_hooks.py`,再剥掉插件自带的 bearer_token MCP 段避免重复,
  *    并把 key 落到 `~/.bashrc` / `~/.profile` / `~/.mem0/config.json`,让 hooks 的
  *    `_identity.sh` 回退路径能读到。
+ *
+ * **key 不进命令文本。** `runShell` 的命令会被 `niceeval show` 展示并随公开 Record 发布,所以 key 只经
+ * `secretEnvFile`(0600 的 env 文件,值自动登记脱敏)进沙箱;之后的命令一律 `. 该文件` 后引用
+ * `$MEM0_API_KEY` / `$MEM0_AUTH_HEADER` 变量,落盘配置由沙箱内的 python 脚本读环境变量生成
+ * (脚本文本里没有 key)。
  *
  * 鉴权前缀注意:Mem0 REST API 要 `Authorization: Token <key>`(Bearer → 401);MCP 端点两者
  * 都收。headers 一律用 Token,跟插件 `.mcp.json` / `.cursor-mcp.json` 对齐。
@@ -40,33 +44,19 @@ export interface Mem0Env {
   userId: string;
 }
 
-const ENV_FILE = fileURLToPath(new URL("../../.env", import.meta.url));
-
 const MISSING_ENV_HINT =
   "[mem0] 缺 MEM0_API_KEY:在仓库 .env(或进程 env)里给出 Mem0 Platform API key" +
   "(以 m0- 开头)。无账号时可在本机跑 `npx @mem0/cli init --agent --agent-caller memorybench --json`" +
   "签发 Agent Mode key,再把 key 写进 .env。";
 
 /**
- * 固定远程连接:进程 env 优先,回退解析仓库 .env(gitignored;兼容带/不带 `export ` 前缀)。
- * 每次调用现读——.env 里换了 key 不需要重启任何东西。
+ * 固定远程连接:只读进程环境。CLI 启动时已把仓库 `.env` 加载进环境且不覆盖已设置的变量。
+ * 每次调用现读。
  */
 export function mem0Endpoint(): Mem0Env {
-  let apiKey = process.env.MEM0_API_KEY?.trim();
-  let userId = process.env.MEM0_USER_ID?.trim();
-  if (!apiKey || !userId) {
-    try {
-      for (const line of readFileSync(ENV_FILE, "utf8").split("\n")) {
-        const match = line.match(/^(?:export )?(MEM0_API_KEY|MEM0_USER_ID)=(.+)$/);
-        if (match?.[1] === "MEM0_API_KEY") apiKey ||= match[2].trim();
-        if (match?.[1] === "MEM0_USER_ID") userId ||= match[2].trim();
-      }
-    } catch {
-      // 落到下面的统一报错
-    }
-  }
+  const apiKey = resolveEnvCredential("MEM0_API_KEY");
   if (!apiKey) throw new Error(MISSING_ENV_HINT);
-  return { apiKey, userId: userId || "memorybench" };
+  return { apiKey, userId: resolveEnvCredential("MEM0_USER_ID") ?? "memorybench" };
 }
 
 /** 报告分组用的实验事实。userId 进 flags 做 provenance(换 cohort 时能看出)。 */
@@ -111,64 +101,107 @@ async function requireCommand(
   }
 }
 
-/** setup 当时这条 attempt 实际用的 key 指纹(不落明文),teardown 探活用同一把。 */
-const attemptKeys = new WeakMap<SandboxCommandTarget, string>();
+/** 沙箱内的 0600 env 文件,由 `secretEnvFile` 写入;之后所有命令只引用它的变量名。 */
+const SECRETS_ENV = "/tmp/mem0-secrets/mem0.env";
+const WITH_SECRETS = `set -a; . ${shellQuote(SECRETS_ENV)}; set +a`;
 
-function shellQuote(value: string): string {
-  return `'${value.replace(/'/g, `'\\''`)}'`;
+/** Mem0 initialize 请求体:不含任何凭据,可以直接写进命令文本。 */
+function initializeBody(clientName: string): string {
+  return JSON.stringify({
+    jsonrpc: "2.0",
+    id: 1,
+    method: "initialize",
+    params: {
+      protocolVersion: "2024-11-05",
+      capabilities: {},
+      clientInfo: { name: clientName, version: "0" },
+    },
+  });
+}
+
+/** 命令里只出现 `$MEM0_AUTH_HEADER`;值由 env 文件在沙箱内展开,不会出现在命令文本或 Record。 */
+function probeCommand(clientName: string, outFile: string): string {
+  return (
+    `${WITH_SECRETS}; ` +
+    `curl -sS -o ${shellQuote(outFile)} -w '%{http_code}' -X POST ${shellQuote(MEM0_MCP_URL)} ` +
+    `-H "$MEM0_AUTH_HEADER" ` +
+    `-H 'Content-Type: application/json' ` +
+    `-H 'Accept: application/json, text/event-stream' ` +
+    `-d ${shellQuote(initializeBody(clientName))}`
+  );
 }
 
 /**
+ * 沙箱内运行的配置生成脚本。脚本文本不含 key,key/userId 从环境变量读:
+ * hooks 的 `_identity.sh` 回退路径会 grep ~/.bashrc / ~/.profile 读 key(codex send() 不传 MEM0_*);
+ * 官方 SDK / 部分 hook 脚本也会读 ~/.mem0/config.json。
+ */
+const WRITE_CLIENT_CONFIG_PY = [
+  "import json, os, shlex",
+  "from pathlib import Path",
+  "home = Path(os.path.expanduser('~'))",
+  "key = os.environ['MEM0_API_KEY']",
+  "uid = os.environ['MEM0_USER_ID']",
+  "block = f'export MEM0_API_KEY={shlex.quote(key)}\\nexport MEM0_USER_ID={shlex.quote(uid)}\\n'",
+  "for name in ('.bashrc', '.profile'):",
+  "    f = home / name",
+  "    f.touch()",
+  "    if '\\nexport MEM0_API_KEY=' not in '\\n' + f.read_text():",
+  "        with f.open('a') as fh:",
+  "            fh.write(block)",
+  "cfg_dir = home / '.mem0'",
+  "cfg_dir.mkdir(parents=True, exist_ok=True)",
+  "cfg = {",
+  "    'version': 1,",
+  "    'defaults': {'user_id': uid, 'agent_id': '', 'app_id': '', 'run_id': ''},",
+  "    'platform': {",
+  "        'api_key': key,",
+  "        'base_url': 'https://api.mem0.ai',",
+  "        'agent_mode': True,",
+  "        'created_via': 'memorybench',",
+  "        'default_user_id': uid,",
+  "    },",
+  "}",
+  "cfg_path = cfg_dir / 'config.json'",
+  "cfg_path.write_text(json.dumps(cfg) + '\\n')",
+  "cfg_path.chmod(0o600)",
+  "",
+].join("\n");
+
+/**
  * 沙箱级接线(每沙箱一次):把 API key 落到 hooks 能读到的位置,并端到端探活 MCP。
- * 跑在 agent.setup 之前。
+ * 跑在 Agent before 之前。
  */
 export function mem0AttachRemote(endpoint: () => Mem0Env = mem0Endpoint): SandboxCommand {
   return async (sb, ctx) => {
     const conn = endpoint();
-    attemptKeys.set(sb, conn.apiKey);
 
     await requireCommand(sb, "python3 probe", "command -v python3", { shared: true });
 
-    // hooks 的 _identity.sh 会 grep ~/.bashrc / ~/.profile 回退读 key(codex send() 不传 MEM0_*)。
-    const profileBlock =
-      `export MEM0_API_KEY=${shellQuote(conn.apiKey)}\n` + `export MEM0_USER_ID=${shellQuote(conn.userId)}\n`;
-    await requireCommand(
-      sb,
-      "write shell profile exports",
-      `for f in "$HOME/.bashrc" "$HOME/.profile"; do ` +
-        `touch "$f"; ` +
-        `grep -q '^export MEM0_API_KEY=' "$f" 2>/dev/null || printf '%s' ${shellQuote(profileBlock)} >> "$f"; ` +
-        `done`,
-    );
-
-    // 官方 SDK / 部分 hook 脚本也会读 ~/.mem0/config.json
-    const configJson = JSON.stringify({
-      version: 1,
-      defaults: { user_id: conn.userId, agent_id: "", app_id: "", run_id: "" },
-      platform: {
-        api_key: conn.apiKey,
-        base_url: "https://api.mem0.ai",
-        agent_mode: true,
-        created_via: "memorybench",
-        default_user_id: conn.userId,
+    // key 只经 secretEnvFile 写入 0600 env 文件并登记脱敏;命令文本里没有它。
+    await secretEnvFile({
+      id: "memorybench.mem0.secrets",
+      path: SECRETS_ENV,
+      vars: {
+        MEM0_API_KEY: { value: conn.apiKey, sensitive: true },
+        MEM0_USER_ID: { value: conn.userId, sensitive: false },
+        // Mem0 REST API 要 `Token <key>`(Bearer → 401);MCP 端点两者都收。
+        MEM0_AUTH_HEADER: { value: `Authorization: Token ${conn.apiKey}`, sensitive: true },
       },
-    });
+    })(sb, ctx);
+
+    await sb.writeText("/tmp/mem0-write-client-config.py", WRITE_CLIENT_CONFIG_PY);
     await requireCommand(
       sb,
-      "write ~/.mem0/config.json",
-      `mkdir -p "$HOME/.mem0" && printf '%s\\n' ${shellQuote(configJson)} > "$HOME/.mem0/config.json" && chmod 600 "$HOME/.mem0/config.json"`,
+      "write shell profile exports and ~/.mem0/config.json",
+      `${WITH_SECRETS}; python3 /tmp/mem0-write-client-config.py`,
     );
 
     // 端到端探活:沙箱出网 + Token 鉴权。Mem0 Platform 是全实验共享单点——挂了整批必死。
     await requireCommand(
       sb,
       "MCP probe(https://mcp.mem0.ai/mcp/;挂了则 Mem0 Platform / 出网已死)",
-      `curl -sS -o /tmp/mem0-mcp-probe.json -w '%{http_code}' -X POST ${shellQuote(MEM0_MCP_URL)} ` +
-        `-H ${shellQuote(`Authorization: Token ${conn.apiKey}`)} ` +
-        `-H 'Content-Type: application/json' ` +
-        `-H 'Accept: application/json, text/event-stream' ` +
-        `-d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"memorybench","version":"0"}}}' ` +
-        `| grep -q '^200$'`,
+      `${probeCommand("memorybench", "/tmp/mem0-mcp-probe.json")} | grep -q '^200$'`,
       { shared: true },
     );
     hookLog(ctx, `[mem0] client ready → ${MEM0_MCP_URL} (user=${conn.userId})`);
@@ -181,16 +214,10 @@ export function mem0AttachRemote(endpoint: () => Mem0Env = mem0Endpoint): Sandbo
  */
 export function mem0VerifyRemoteAlive(): SandboxCommand {
   return async (sb, ctx) => {
-    const apiKey = attemptKeys.get(sb);
-    if (!apiKey) return;
+    // attach 没走到:没有可核对的基准,不额外报错
+    if (!(await sb.pathExists(SECRETS_ENV))) return;
 
-    const result = await sb.runShell(
-      `curl -sS -o /tmp/mem0-mcp-teardown.json -w '%{http_code}' -X POST ${shellQuote(MEM0_MCP_URL)} ` +
-        `-H ${shellQuote(`Authorization: Token ${apiKey}`)} ` +
-        `-H 'Content-Type: application/json' ` +
-        `-H 'Accept: application/json, text/event-stream' ` +
-        `-d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"memorybench-teardown","version":"0"}}}'`,
-    );
+    const result = await sb.runShell(probeCommand("memorybench-teardown", "/tmp/mem0-mcp-teardown.json"));
     const httpCode = result.stdout.trim();
     if (result.exitCode !== 0 || httpCode !== "200") {
       throw new Error(
@@ -198,7 +225,7 @@ export function mem0VerifyRemoteAlive(): SandboxCommand {
           `期间的 add_memory / search_memories 可能落空,本条的记忆条件不成立。`,
       );
     }
-    hookLog(ctx, `[mem0] MCP still reachable at teardown → ${MEM0_MCP_URL}`);
+    hookLog(ctx, `[mem0] MCP still reachable at agent after → ${MEM0_MCP_URL}`);
   };
 }
 
@@ -230,10 +257,10 @@ export const mem0Plugin: CodexPluginSpec = {
 };
 
 /**
- * postSetup:装官方 hooks,剥掉插件自带的 bearer_token MCP(与 factory headers 重复),
+ * Agent before:装官方 hooks,剥掉插件自带的 bearer_token MCP(与 factory headers 重复),
  * 合并评测用的记忆协议指引。
  */
-export function mem0PostSetup(endpoint: () => Mem0Env = mem0Endpoint): SandboxCommand {
+export function mem0AgentBefore(endpoint: () => Mem0Env = mem0Endpoint): SandboxCommand {
   return async (sb, ctx) => {
     const conn = endpoint();
 
@@ -245,17 +272,15 @@ export function mem0PostSetup(endpoint: () => Mem0Env = mem0Endpoint): SandboxCo
       throw new Error("[mem0] 找不到插件的 install_codex_hooks.py——plugin 安装产物不在预期位置");
     }
 
-    await requireCommand(sb, "install_codex_hooks.py", `python3 '${script}'`);
+    await requireCommand(sb, "install_codex_hooks.py", `python3 ${shellQuote(script)}`);
 
     // 插件 .codex-mcp.json 会再写 bearer_token_env_var;factory 已用 http_headers。
     // 统一收成「只留 Token headers」,避免同名表合并后两种鉴权并存、且 env 里没有 MEM0_API_KEY。
-    // 脚本先落到沙箱临时文件再执行,避开 python -c 的引号地狱。
+    // 脚本文本不含 key(从环境变量读),先落到沙箱临时文件再在 env 文件展开后的环境里执行。
     const rewritePy =
       "from pathlib import Path\n" +
       "import os, re\n" +
-      "api_key = " +
-      JSON.stringify(conn.apiKey) +
-      "\n" +
+      "api_key = os.environ['MEM0_API_KEY']\n" +
       "mcp_url = " +
       JSON.stringify(MEM0_MCP_URL) +
       "\n" +
@@ -268,12 +293,12 @@ export function mem0PostSetup(endpoint: () => Mem0Env = mem0Endpoint): SandboxCo
       "    text += '[mcp_servers.mem0.http_headers]\\n'\n" +
       "    text += f'\"Authorization\" = \"Token {api_key}\"\\n'\n" +
       "p.write_text(text if text.endswith('\\n') else text + '\\n')\n";
+    await sb.writeText("/tmp/mem0-normalize-mcp.py", rewritePy);
     await requireCommand(
       sb,
-      "write MCP normalize script",
-      `printf '%s' ${shellQuote(rewritePy)} > /tmp/mem0-normalize-mcp.py`,
+      "normalize mem0 MCP to Token http_headers",
+      `${WITH_SECRETS}; python3 /tmp/mem0-normalize-mcp.py`,
     );
-    await requireCommand(sb, "normalize mem0 MCP to Token http_headers", "python3 /tmp/mem0-normalize-mcp.py");
 
     await requireCommand(
       sb,
@@ -306,13 +331,13 @@ export function mem0PostSetup(endpoint: () => Mem0Env = mem0Endpoint): SandboxCo
 /** codexAgent(...) 的 Mem0 配置增量。 */
 export function mem0CodexConfig(
   endpoint: () => Mem0Env = mem0Endpoint,
-): Pick<CodexConfig, "mcpServers" | "plugins" | "skills" | "configFile" | "postSetup"> {
+): Pick<CodexConfig, "mcpServers" | "plugins" | "skills" | "configFile" | "before"> {
   return {
     mcpServers: [mem0McpServer(endpoint)],
     plugins: [mem0Plugin],
     skills: [mem0Skill],
     // [features] plugins = true 必须在 codex plugin add 之前落盘
     configFile: "configs/codex/mem0.toml",
-    postSetup: [mem0PostSetup(endpoint)],
+    before: [mem0AgentBefore(endpoint)],
   };
 }

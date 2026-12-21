@@ -14,14 +14,14 @@ import { CODEX_BASE_IMAGE, memorybenchBaseSetup } from "../shared/sandbox-base.t
 // Skill 教它先搜索、后写入耐久决策。不走 MCP(见 shared/mempal.ts 文件头注)。
 //
 // 环境从 NiceEval release-pinned Codex 官方镜像起步；稳定安装与 embedding 预热由
-// SetupPrefix cache 自动构建并复用，不要求本地预构建镜像。
+// Before Cache 自动构建并复用，不要求本地预构建镜像。
 // host checkpoint 按 cohort × Experiment × Eval Group 隔离并跨 run 累积。正式比较用新的
 // `MEMPAL_COHORT` 从空状态起跑，并把 cohort 记进 flags；不需要删除其它批次的 checkpoint。
 export default defineExperiment({
   evals: ["react-hook-form/", "react-datepicker/", "downshift/", "react-tooltip/", "yet-another-react-lightbox/", "toggl-cli/"],
   description: "codex · gpt-5.6-luna · mempal",
   labels: { line: "codex", memory: "mempal" },  // 报告坐标必须随 sealed Run 保存，网页不读取私有 flags
-  agent: codexAgent(mempalCodexConfig()),
+  adapter: codexAgent({ ...mempalCodexConfig(), checkEndpoint: true }),
   flags: mempalFlags(),
   model: "gpt-5.6-luna",
   // Eval Group 自己复用物理 Docker Sandbox；lifetimeMs 是每条长 Attempt 的明确容器寿命预算，

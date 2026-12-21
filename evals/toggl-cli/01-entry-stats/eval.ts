@@ -1,8 +1,13 @@
 import { defineEval } from "niceeval";
-import { commandSucceeded, equals, isTrue } from "niceeval/expect";
+import { commandSucceeded, equals } from "niceeval/expect";
 
 import { prepareRepo } from "../fixture.ts";
-import { orderedLines, parseJsonOutput, runVerifier, type VerifierPlan } from "../verifier.ts";
+import { containsLinesInOrder, parseJsonOutput, runVerifier, type VerifierPlan } from "../verifier.ts";
+import { loadText } from "niceeval/loaders";
+
+// 隐藏判据在发现期读入,内容进入这条 Eval 的身份;agent 结束后才写进 Sandbox。
+const verifierScript = await loadText(new URL("../_support/verifier.py", import.meta.url));
+const runVerifierScript = await loadText(new URL("../_support/run-verifier.sh", import.meta.url));
 
 // 链的第 1 题。三轮对话用大白话说清一组项目级约定,这些约定从 checkout 里推不出来。
 //
@@ -112,14 +117,8 @@ export default defineEval({
       ],
     };
 
-    await t.sandbox.uploadFile(
-      new URL("../_support/verifier.py", import.meta.url),
-      "tests/verifier.py",
-    );
-    await t.sandbox.uploadFile(
-      new URL("../_support/run-verifier.sh", import.meta.url),
-      "tests/run-verifier.sh",
-    );
+    await t.sandbox.writeText("tests/verifier.py", verifierScript);
+    await t.sandbox.writeText("tests/run-verifier.sh", runVerifierScript);
     await t.sandbox.writeText("tests/verifier-plan.json", JSON.stringify(verifierPlan, null, 2));
     const verification = await runVerifier(t);
 
@@ -138,8 +137,7 @@ export default defineEval({
     });
 
     await t.group("compact duration style (1h 02m / 45m)", () => {
-      const lines1 = orderedLines(verification.human, ["1h 30m Alpha", "1h 02m Beta", "45m No Project", "3h 17m Total"]);
-      t.check(lines1.ok, isTrue(lines1.message));
+      t.check(verification.human.lines, containsLinesInOrder(["1h 30m Alpha", "1h 02m Beta", "45m No Project", "3h 17m Total"]));
     });
 
     await t.group("no new dependencies", () => {
@@ -147,8 +145,7 @@ export default defineEval({
     });
 
     await t.group("empty window prints (no data) and exits 0", () => {
-      const lines2 = orderedLines(verification.empty, ["(no data)"]);
-      t.check(lines2.ok, isTrue(lines2.message));
+      t.check(verification.empty.lines, containsLinesInOrder(["(no data)"]));
       t.check(verification.empty.exit, equals(0));
       t.check(parseJsonOutput(verification["empty-json"]), equals({ groups: [], total_seconds: 0 }));
     });

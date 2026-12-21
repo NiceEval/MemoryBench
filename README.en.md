@@ -53,16 +53,15 @@ Report issues with eval definitions, memory condition wiring, or report renderin
 
 ```txt
 memorybench/
-├─ evals/memory/           # memory / coding task evals
+├─ evals/                  # real development tasks, one directory per upstream repo (downshift, react-hook-form, ...), plus the toggl-cli chain
 ├─ experiments/            # comparable run matrices
 │  ├─ shared/              # experimental-condition helpers, not adapter reimplementations
-│  └─ compare/
-│     ├─ bub-gpt-5.4.ts
-│     └─ codex-gpt-5.4.ts
-├─ workspaces/             # per-eval starter repos
-├─ reports/                # custom NiceEval reports
+│  └─ compare/             # codex · bub · mempal · obelisk · remem
+├─ plugins/                # small Sandbox preparation helpers
+├─ workspaces/             # starter repos copied into the sandbox
+├─ website/                # Astro static site; reads NiceEval Inspection documents at build time
 ├─ docs/benchmarks.md      # SWE benchmark survey and candidate evals
-└─ niceeval.config.ts      # agents, judge, sandbox defaults
+└─ niceeval.config.ts      # global timeout and concurrency safety limits
 ```
 
 ## Citation & License

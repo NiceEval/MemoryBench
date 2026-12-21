@@ -10,7 +10,7 @@ This repo is a benchmark suite for coding-agent memory conditions. The core rule
 
 ### Git 工作流：直接在当前长期分支上开发
 
-本仓库**直接在当前 checkout 的长期分支上提交**（本工作树当前是 `2-0`），不开临时 feature 分支、不走 PR review 流程。需要提交时直接 commit 到当前分支；push 仍只在用户明确要求时进行。
+本仓库**直接在当前 checkout 的长期分支上提交**（本工作树当前是 `main`），不开临时 feature 分支、不走 PR review 流程。需要提交时直接 commit 到当前分支；push 仍只在用户明确要求时进行。
 
 ### 成本纪律：全量重跑必须用户批准
 
@@ -61,7 +61,8 @@ This repo is a benchmark suite for coding-agent memory conditions. The core rule
 - `experiments/shared/`: 记忆条件的跨实验封装（`mempal.ts`、`nowledge.ts`）；agent adapters come from `niceeval/adapter`, not this repo.
 - `docs/benchmarks.md`: benchmark survey and candidate task notes.
 - `niceeval.config.ts`: global attempt timeout and concurrency safety limits; agent, sandbox, judge and experiment-specific concurrency stay with the owning experiment or eval.
-- Report publishing: `.niceeval/` 原样提交，是站点唯一数据源。`vercel.json` 的 buildCommand 指向 `scripts/vercel-build.sh`，**不是裸的 `niceeval view`**——脚本做三件不能省的事：① 跳过仓库 install（评测依赖很重且与报告无关），改在 `/tmp` 装 `niceeval@latest` + react 再把 node_modules 符号链接回仓库根，让站点始终跟随最新 niceeval 而非仓库锁定的版本；② `--experiment compare` 收窄出站范围，只有 compare 可比组进站点（2026-07-30 起所有实验都开在 `compare/` 下，这层收窄已不再挡任何东西——往 `compare/` 里放临时接线位，它会直接进站点）；③ `--report reports/memory.tsx` 指定报告定义（显式声明 `report` 概览页并组合官方 Attempt / Experiment 参数页，正文组件与详情页都跟随内建视图演进）。坑：Vercel 的 build cache 会把上次部署的 node_modules 恢复到仓库根，而 `ln -sfn` 对已存在的目录会把链接建进目录内部而不是替换它——脚本必须先 `rm -rf`，改这段时别把它删了。发布机制：`vercel.json` 已设 `git.deploymentEnabled: false`，平时 push 到长期分支不触发部署；**禁止本地 `vercel deploy` 当生产路径**。发布 = 打 `vX.Y.Z` tag 并 push tag，`.github/workflows/deploy-report.yml` 在 tag push 时用 Vercel CLI（`vercel pull` → `vercel deploy --prod --archive=tgz`）把**该 tag 的仓库内容**（含 `.niceeval/`）交给 Vercel 云端跑 `scripts/vercel-build.sh` 再挂生产域。不用 Actions 侧 `--prebuilt`（site/ 含 attempt+artifact 过大，上传易中断）。依赖仓库 secrets `VERCEL_TOKEN` / `VERCEL_ORG_ID` / `VERCEL_PROJECT_ID`。
+- Report publishing: `.niceeval/` 原样提交，是站点唯一数据源。`vercel.json` 的 buildCommand 指向 `scripts/vercel-build.sh`，**不是裸的 `niceeval view`**——脚本做两件不能省的事：① 跳过仓库 install（评测依赖很重且与报告无关），改在 `/tmp` 安装**固定版本**的 `niceeval` + `effect` + `astro` + react，再把 node_modules 符号链接回仓库根；脚本里的版本必须与 `package.json` 一致（不再用 `niceeval@latest`，否则构建不可复现）；② 用 `astro build --config website/astro.config.mjs` 构建 `website/`：站点在构建期通过 `niceeval/inspection/host` 的 `withInspectionQuery` 读取项目 Record 的 `overview.get`，页面按 `compare/` 前缀筛选可比组，产物 `site/` 只含静态 HTML/CSS。坑：Vercel 的 build cache 会把上次部署的 node_modules 恢复到仓库根，而 `ln -sfn` 对已存在的目录会把链接建进目录内部而不是替换它——脚本必须先 `rm -rf`，改这段时别把它删了。发布机制：`vercel.json` 已设 `git.deploymentEnabled: false`，平时 push 到长期分支不触发部署；**禁止本地 `vercel deploy` 当生产路径**。发布 = 打 `vX.Y.Z` tag 并 push tag，`.github/workflows/deploy-report.yml` 在 tag push 时用 Vercel CLI（`vercel pull` → `vercel deploy --prod --archive=tgz`）把**该 tag 的仓库内容**（含 `.niceeval/`）交给 Vercel 云端跑 `scripts/vercel-build.sh` 再挂生产域。不用 Actions 侧 `--prebuilt`（site/ 含 attempt+artifact 过大，上传易中断）。依赖仓库 secrets `VERCEL_TOKEN` / `VERCEL_ORG_ID` / `VERCEL_PROJECT_ID`。
+- **Record 与 NiceEval 版本（2026-12 升级到 `0.23.1-canary.183` 时的状态）**：仓库 `.niceeval/record.sqlite` 是旧存储格式（`niceeval.project-database/0.15`），`0.23.1-canary.183` 的公开 CLI 与 Inspection host 都拒绝读取（`record-schema-unsupported`），已实测的已发布版本（0.16.3-canary.99、0.17.1、0.18.0、0.19.x、0.20.x、0.21.x、0.22.x、0.23.0 与多个 0.23.1 canary）均无一能读。按 NiceEval 契约它不自动迁移，已原样保留。在用新版重跑（经用户批准，见上文成本纪律）或明确归档/移除旧 Record 之前，`website/` 无法对真实数据构建，Vercel 构建会失败；这是已知状态，不是构建脚本的问题。
 - `.niceeval/record.sqlite` 使用 Git LFS 存储；tag 发布工作流必须以 `lfs: true` 检出，确保交给 Vercel 的归档包含真实数据库而不是 LFS pointer。
 
 ## Adding Evals
@@ -166,7 +167,7 @@ lifecycle、Agent extension 与 Sandbox prepare 收进有版本 identity 的 Plu
 `experiments/compare/` 当前五条实验统一从 NiceEval 导出的 Bub/Codex 官方镜像常量起步；仓库不再
 要求操作者预构建 `memorybench-*` 镜像。权限修正、公共系统工具、Mempal/Obelisk/Remem 安装、
 预热和探针必须用带稳定 `id`、输入内容、配方 revision/fingerprint 与 `changeFrequency` 的
-`SandboxAction` 声明，让 Docker SetupPrefix cache 自动构建、发现、管理和复用最长匹配前缀。
+`SandboxAction` 声明，让 Docker Before Cache 自动构建、发现、管理和复用最长匹配前缀。
 只有 checkpoint 恢复/回存、队列 drain 等依赖运行期状态的步骤才保留 callback；callback 应排在
 所有稳定工具层之后，避免过早形成 cache barrier。跨 Attempt 的记忆生命周期仍由 Eval Group
 物理复用及各条件自己的 checkpoint/hook 契约负责，不能把 setup cache 当成记忆状态持久层。
@@ -194,29 +195,21 @@ The benchmark claim is comparative: same task, same model, different memory cond
 
 | 想知道 | 命令 |
 | --- | --- |
-| 某实验整体通过率 / 成本 / 当前 Record 中匹配的 attempt locator | `pnpm --silent exec niceeval show --experiment <experimentId>` |
-| 审计一个已知的完整历史 run | `pnpm --silent exec niceeval show --run <runId>`（可重复传入 `--run`） |
+| 某实验整体通过率 / 成本 / 当前 Record 中匹配的 attempt locator | `pnpm --silent exec niceeval show exp:<experimentId>` |
+| 审计一个已知的完整历史 run | `pnpm --silent exec niceeval show run:<runId>`（可重复传入多个 `run:`） |
 | 单条 attempt 的概览与诊断 | `pnpm --silent exec niceeval show @<locator>` |
-| 单条 attempt 的阶段耗时树 | `pnpm --silent exec niceeval show @<locator> --timing` |
-| agent 到底干了什么 | `pnpm --silent exec niceeval show @<locator> --execution`（需要时配 `--grep`） |
-| agent 改了哪些文件 | `pnpm --silent exec niceeval show @<locator> --diff` |
-| 该 attempt 固定的 source snapshot | `pnpm --silent exec niceeval show @<locator> --source` |
+| 单条 attempt 的阶段耗时树 | `pnpm --silent exec niceeval show @<locator> timing` |
+| agent 到底干了什么 | `pnpm --silent exec niceeval show @<locator> execution`（需要时配 `--type` / `--actor` 过滤） |
+| agent 改了哪些文件 | `pnpm --silent exec niceeval show @<locator> diff` |
+| 该 attempt 固定的 source snapshot | `pnpm --silent exec niceeval show @<locator> source` |
 
 参数以当前安装包的 `niceeval show --help` 和 `node_modules/niceeval/INDEX.md` 为准，不在本文件维护按日期冻结的 CLI changelog。`show` 暴露不了完成当前归因所需的证据时，先确认公开切片确实缺失，再按 owner 规则提交 NiceEval 呈现缺口；不得读取 `.niceeval/` 私有文件绕过。
 
 <!-- BEGIN:niceeval-agent-rules -->
 # niceeval is NOT in your training data
 
-Its APIs and conventions may differ from anything you have seen. Start with
-`node_modules/niceeval/INDEX.md`, then read the task-specific bundled guides it points
-to before writing any eval, experiment, adapter, or niceeval config. That index and
-the bundled Chinese docs are the authoritative version matching this installation.
-After a run, use this repository's package-manager invocation of `niceeval show` for
-diagnosis (`pnpm --silent exec niceeval show` in a pnpm project). Pick an `@<locator>`
-from the compact index, then show that locator for an overview, or add
-`--source` / `--execution` / `--timing` / `--diff` / `--json` for evidence.
-When diagnosing an existing run, do not inspect raw `.niceeval` files or treat the current
-`evals/` or `agents/` source as evidence of what happened in that run. If `niceeval show`
-cannot expose the evidence you need, report that product gap. Reading source remains
-appropriate when the task is to author or modify that source.
+Read `node_modules/niceeval/INDEX.md` before writing any NiceEval config, eval, experiment or adapter.
+That index and its bundled Chinese pages are authoritative for this installed version; do not fetch another version from the website or GitHub.
+Read results only with `pnpm --silent exec niceeval show` (add `--json` for scripts and agents, then follow the returned `links`) and `pnpm --silent exec niceeval view`; do not read files under `.niceeval/`.
+If those public commands cannot expose the evidence you need, report the product gap; do not read implementation source to bypass it.
 <!-- END:niceeval-agent-rules -->

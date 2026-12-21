@@ -14,11 +14,11 @@ const STATE_DIR = fileURLToPath(new URL("../../.cache/mempal/state/", import.met
 const STATE_PATHS = [".mempal", ".mempal-notes"];
 const COHORT_PATTERN = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
 
-/** mempal crates.io 版本；SetupPrefix action identity 和结果 flags 共用这一处。 */
+/** mempal crates.io 版本；Before Cache action identity 和结果 flags 共用这一处。 */
 export const MEMPAL_VERSION = "0.9.0";
 
 // 2026-08-30 起 active compare 不再使用下方历史注释所述的派生镜像：安装与模型预热
-// 由 mempalPrepare() 的声明式 SetupPrefix action 在 NiceEval 官方基底上完成。
+// 由 mempalPrepare() 的声明式 Before Cache action 在 NiceEval 官方基底上完成。
 
 export const MEMPAL_SETUP_REVISION = "r6";
 const MEMPAL_BIN = "/usr/local/bin/mempal";
@@ -61,7 +61,7 @@ function statePathFor(experimentId: string, evalGroupId: string): string {
 }
 
 /**
- * 稳定工具层由 SetupPrefix cache 构建和复用，不再要求宿主预构建 memorybench-* 镜像。
+ * 稳定工具层由 Before Cache 构建和复用，不再要求宿主预构建 memorybench-* 镜像。
  * 安装、模型预热与探针合成一个原子 action，避免发布半成品前缀。
  */
 export function mempalPrepare(tool: "claude" | "codex"): SandboxAction {

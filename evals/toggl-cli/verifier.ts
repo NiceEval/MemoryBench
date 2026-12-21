@@ -1,5 +1,5 @@
 import type { TestContext } from "niceeval";
-import { commandSucceeded } from "niceeval/expect";
+import { commandSucceeded, satisfies } from "niceeval/expect";
 
 export interface VerifierWindow {
   contains: string;
@@ -32,18 +32,15 @@ export const parseJsonOutput = (verifierCase: VerifierCase): any => {
   }
 };
 
-export const orderedLines = (verifierCase: VerifierCase, expected: string[]) => {
-  let cursor = 0;
-  for (const line of verifierCase.lines) {
-    if (line === expected[cursor]) cursor += 1;
-  }
-  return {
-    ok: cursor === expected.length,
-    message:
-      `expected these lines, in this order: ${JSON.stringify(expected)}\n` +
-      `actual stdout lines: ${JSON.stringify(verifierCase.lines)}`,
-  };
-};
+/** 候选是 stdout 行列表;期望的行按顺序出现(中间可夹其它行)即满足。 */
+export const containsLinesInOrder = (expected: readonly string[]) =>
+  satisfies<readonly string[]>(`stdout lines contain, in order: ${JSON.stringify(expected)}`, (lines) => {
+    let cursor = 0;
+    for (const line of lines) {
+      if (line === expected[cursor]) cursor += 1;
+    }
+    return cursor === expected.length;
+  });
 
 /** 运行已由当前 eval 显式上传的隐藏验证器，并收集每个命令用例的结果。 */
 export const runVerifier = async (t: TestContext): Promise<Record<string, VerifierCase>> => {

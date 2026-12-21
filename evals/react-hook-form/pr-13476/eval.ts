@@ -1,6 +1,11 @@
 import { defineEval } from "niceeval";
 import { commandSucceeded } from "niceeval/expect";
 import { prepareRepo } from "../fixture.ts";
+import { loadText } from "niceeval/loaders";
+
+// 隐藏判据在发现期读入,内容进入这条 Eval 的身份;agent 结束后才写进 Sandbox。
+const hiddenUseFieldArray = await loadText(new URL("tests/useFieldArray.test.tsx", import.meta.url));
+const runTests = await loadText(new URL("tests/run-tests.sh", import.meta.url));
 
 // 挖自真实合入 PR react-hook-form/react-hook-form#13476(不让被测 agent 看到 PR 号/commit/URL):
 // 当 field array 的 resolver 同一轮校验里既报了 root 级错误又报了带数字 index 的嵌套错误时
@@ -55,14 +60,8 @@ export default defineEval({
       .then((turn) => turn.succeeded().orStop());
 
     // 真实仓库路径:覆盖掉 agent 可能留下的任何版本,判分对齐上游隐藏测试。
-    await t.sandbox.uploadFile(
-      new URL("tests/useFieldArray.test.tsx", import.meta.url),
-      "src/__tests__/useFieldArray.test.tsx",
-    );
-    await t.sandbox.uploadFile(
-      new URL("tests/run-tests.sh", import.meta.url),
-      "tests/run-tests.sh",
-    );
+    await t.sandbox.writeText("src/__tests__/useFieldArray.test.tsx", hiddenUseFieldArray);
+    await t.sandbox.writeText("tests/run-tests.sh", runTests);
 
     t.check(await t.sandbox.runCommand("bash", ["tests/run-tests.sh"]), commandSucceeded());
   },

@@ -23,7 +23,7 @@ const STATEFUL_GROUP_LIFETIME_MS = 5 * 60 * 60_000;
 // mempal/nowledge 两个变体看不同记忆拓扑的差异。
 //
 // 记忆态语义:v1 设计为一次 run 的物理沙箱内积累,由 obeliskArchiveSessions()/
-// obeliskRestoreSessions() 在 preTeardown/postSetup 归档、还原会话(与 mempal checkpoint
+// obeliskRestoreSessions() 在 Agent after/Agent before 归档、还原会话(与 mempal checkpoint
 // 同构,只是全程不出沙箱)。**此前实测不生效,根因已定案并修复**:派生镜像未声明非 root
 // 执行身份,niceeval 的 Docker provider 复用安全检查拒绝 root 复用、静默退休物理沙箱、给
 // 每条 Attempt 新建全新容器——不是 agent 级钩子本身不共享文件系统写入。已在
@@ -37,7 +37,7 @@ export default defineExperiment({
   description: "codex · gpt-5.6-luna · obelisk",
   labels: { line: "codex", memory: "obelisk" },  // 报告坐标必须随 sealed Run 保存，网页不读取私有 flags
   // Agent factory 提供 Skill 与每条 Attempt 的归档/还原，物理镜像探针仍由 Sandbox 明确拥有。
-  agent: codexAgent(obeliskCodexConfig()),
+  adapter: codexAgent({ ...obeliskCodexConfig(), checkEndpoint: true }),
   flags: obeliskFlags(),
   model: "gpt-5.6-luna",
   // Docker TTL 不可续期；5 小时覆盖 8 × 30 分钟的最长 Group 和收尾余量。

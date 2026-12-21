@@ -1,8 +1,7 @@
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { ExperimentFatalError } from "niceeval";
+import { ExperimentFatalError, resolveEnvCredential } from "niceeval";
 import { shared } from "niceeval/adapter";
 import type { ClaudeCodeConfig, ClaudeCodePluginSpec, CodexConfig, CodexPluginSpec } from "niceeval/adapter";
+import { shellQuote } from "niceeval/sandbox";
 import type {
   SandboxCommand,
   SandboxCommandContext,
@@ -16,7 +15,7 @@ import type {
  * (NMEM_API_URL / NMEM_API_KEY)只放在 gitignored 的仓库 `.env` 或当前进程环境中，niceeval
  * 侧**不管服务端的生命周期**——不 up、不 down、无实验级启停钩子。
  * Experiment layer 的 `nowledgeAttachRemote` 每条 Attempt 接线(装 nmem CLI、把 client 指向远程、
- * 端到端探活),Agent `preTeardown` 再用 `nowledgeVerifyRemoteAlive` 核对同一个 URL 仍存活。
+ * 端到端探活),Agent `after` 再用 `nowledgeVerifyRemoteAlive` 核对同一个 URL 仍存活。
  *
  * 这与 mempal 的差异是形态本质:mempal 状态是文件(checkpoint 每 attempt 恢复/回存),
  * nowledge 状态在中心化 server 上按 Eval Group Space 隔离；同一 Group 内跨 attempt / 跨实验 /
@@ -29,7 +28,7 @@ import type {
  *   flags / fingerprint，但不参与服务端连接。未显式设置时使用本轮直连标签。
  *
  * URL 是连接坐标而不是实验身份，也绝不进入 flags、诊断或进度文本。写路径是否可用由
- * 每条 Attempt 的 prepare 与 preTeardown 探针验证，Space 名作为非秘密运行事实记录，连接坐标
+ * 每条 Attempt 的 prepare 与 after 探针验证，Space 名作为非秘密运行事实记录，连接坐标
  * 不复制到终端记录。
  */
 
@@ -38,7 +37,6 @@ export interface NowledgeEnv {
   apiKey: string;
 }
 
-const ENV_FILE = fileURLToPath(new URL("../../.env", import.meta.url));
 const COHORT_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const SERVER_VERSION_PATTERN = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.]+)?$/;
 
@@ -80,23 +78,12 @@ function requireNowledgeServerVersion(): string {
 }
 
 /**
- * 固定远程连接:进程 env 优先,回退解析仓库 .env(gitignored;兼容带/不带 `export ` 前缀)。
- * 每次调用现读——.env 里换了 URL 不需要重启任何东西。
+ * 固定远程连接:只读进程环境。CLI 启动时已把仓库 `.env` 加载进环境，且不覆盖已设置的变量，
+ * 所以显式导出的 NMEM_API_URL / NMEM_API_KEY 优先于 `.env`。每次调用现读。
  */
 export function nowledgeEndpoint(): NowledgeEnv {
-  let url = process.env.NMEM_API_URL?.trim();
-  let apiKey = process.env.NMEM_API_KEY?.trim();
-  if (!url || !apiKey) {
-    try {
-      for (const line of readFileSync(ENV_FILE, "utf8").split("\n")) {
-        const match = line.match(/^(?:export )?(NMEM_API_URL|NMEM_API_KEY)=(.+)$/);
-        if (match?.[1] === "NMEM_API_URL") url = match[2].trim();
-        if (match?.[1] === "NMEM_API_KEY") apiKey ||= match[2].trim();
-      }
-    } catch {
-      // 落到下面的统一报错
-    }
-  }
+  const url = resolveEnvCredential("NMEM_API_URL");
+  const apiKey = resolveEnvCredential("NMEM_API_KEY");
   if (!url || !apiKey) throw new Error(MISSING_ENV_HINT);
   return { url: url.replace(/\/+$/, ""), apiKey };
 }
@@ -156,7 +143,7 @@ async function requireCommand(
 
 /**
  * prepare 当时接入的 cohort，按 sandbox 键控(并发 Attempt 各有自己的 sandbox)。每条 Sandbox
- * 的 nmem 客户端配置在 prepare 时写死，preTeardown 只读该配置探活，绝不现读宿主 .env（否则
+ * 的 nmem 客户端配置在 prepare 时写死，after 只读该配置探活，绝不现读宿主 .env（否则
  * 隧道中途换地址会把旧连接的失败伪装成新连接健康）。
  */
 const attemptConditions = new WeakMap<
@@ -197,10 +184,6 @@ async function ensureNowledgeSpace(
   throw new ExperimentFatalError(`[nowledge] cannot create or resolve Space ${JSON.stringify(space)}: ${tail}`);
 }
 
-function shellQuote(value: string): string {
-  return `'${value.replaceAll("'", `'"'"'`)}'`;
-}
-
 /** 让整个 Agent CLI 进程及其 hooks、MCP env_http_headers 与 nmem 子进程使用当前 Group Space。 */
 function bindAgentToNowledgeSpace(binName: "codex" | "claude"): SandboxCommand {
   return async (sb, ctx) => {
@@ -238,8 +221,8 @@ function bindAgentToNowledgeSpace(binName: "codex" | "claude"): SandboxCommand {
 }
 
 /**
- * Experiment layer prepare command(每 Attempt 一次):装 nmem CLI 并把 client 指向固定远程实例,跑在 Agent postSetup 之前,
- * 这样 postSetup 里插件的 install_hooks.py 能从 nmem client 配置读到远程连接。
+ * Experiment layer prepare command(每 Attempt 一次):装 nmem CLI 并把 client 指向固定远程实例,跑在 Agent before 之前,
+ * 这样 before 里插件的 install_hooks.py 能从 nmem client 配置读到远程连接。
  */
 export function nowledgeAttachRemote(endpoint: () => NowledgeEnv = nowledgeEndpoint): SandboxCommand {
   return async (sb, ctx) => {
@@ -291,7 +274,7 @@ export function nowledgeAttachRemote(endpoint: () => NowledgeEnv = nowledgeEndpo
 }
 
 /**
- * Agent preTeardown 探针:每条 Attempt 在 Agent 收尾前再探一次**prepare 当时连的那个 URL**。
+ * Agent after 探针:每条 Attempt 在 Agent 收尾前再探一次**prepare 当时连的那个 URL**。
  *
  * 堵的洞(2026-07-24 实测):Nowledge Mem.app 拉的是 cloudflare quick tunnel
  * (`cloudflared tunnel --url`),随机域名、无 SLA、进程一重连就换地址。prepare 的探活只证明
@@ -301,7 +284,7 @@ export function nowledgeAttachRemote(endpoint: () => NowledgeEnv = nowledgeEndpo
  * 进通过率——那一轮 36 条里 memory_add 挂了 11/29,记忆条件名存实亡,数字却看不出异常。
  *
  * 抛普通 Error 而非 ExperimentFatalError:URL 换掉后,后续 Attempt 的 prepare 现读 .env
- * 会拿到新地址并正常工作,中毒的只有正在跑的这一条。按 niceeval 的失败语义,preTeardown 抛错
+ * 会拿到新地址并正常工作,中毒的只有正在跑的这一条。按 niceeval 的失败语义,after 抛错
  * 由 runner 记为致命错误,这条 attempt 不会被静默算进通过率——记忆写路径完好是记忆条件
  * 实验「结果成立的必要条件」,不是可选的收尾动作。
  */
@@ -322,7 +305,7 @@ export function nowledgeVerifyRemoteAlive(): SandboxCommand {
     }
     commandLog(
       ctx,
-      `[nowledge] cohort ${condition.cohort}, Space ${condition.space} (server ${condition.serverVersion}) still reachable at preTeardown`,
+      `[nowledge] cohort ${condition.cohort}, Space ${condition.space} (server ${condition.serverVersion}) still reachable at agent after`,
     );
   };
 }
@@ -338,11 +321,11 @@ export const nowledgePlugin: CodexPluginSpec = {
 };
 
 /**
- * postSetup:跑插件自带的 install_hooks.py——把 Stop hook 和远程 MCP 块装进全局配置。
+ * Agent before:跑插件自带的 install_hooks.py——把 Stop hook 和远程 MCP 块装进全局配置。
  * Sandbox prepare 已先写 nmem client config，插件是唯一的 MCP 配置作者，避免 Adapter 把
  * Authorization header 作为 shell 文本写入可展示的 agent setup 记录。
  */
-export function nowledgePostSetup(): SandboxCommand {
+export function nowledgeAgentBefore(): SandboxCommand {
   return async (sb, ctx) => {
     const space = evalGroupSpace(ctx);
     const locate = await sb.runShell(
@@ -383,15 +366,15 @@ export function nowledgePostSetup(): SandboxCommand {
  */
 export function nowledgeCodexConfig(): Pick<
   CodexConfig,
-  "env" | "plugins" | "configFile" | "postSetup" | "preTeardown"
+  "env" | "plugins" | "configFile" | "before" | "after"
 > {
   return {
     env: {},
     plugins: [nowledgePlugin],
     // [features] plugins = true 必须在 codex plugin add 之前落盘(adapter 先写 configFile 再装 plugin)
     configFile: "configs/codex/nowledge.toml",
-    postSetup: [nowledgePostSetup(), bindAgentToNowledgeSpace("codex")],
-    preTeardown: [nowledgeVerifyRemoteAlive()],
+    before: [nowledgeAgentBefore(), bindAgentToNowledgeSpace("codex")],
+    after: [nowledgeVerifyRemoteAlive()],
   };
 }
 
@@ -434,7 +417,7 @@ mechanism changes from an MCP tool call to an \`nmem\` shell command.
  * install_hooks.py 总会写这个块——不能靠"不给 endpoint"跳过,只能装完之后再删。
  * 删除后验证 config.toml 里确实没有残留,再把 override 追加进 AGENTS.md。
  */
-export function nowledgeCliOnlyPostSetup(): SandboxCommand {
+export function nowledgeCliOnlyAgentBefore(): SandboxCommand {
   return async (sb, ctx) => {
     const configFile = '"${CODEX_HOME:-$HOME/.codex}/config.toml"';
     await requireCommand(
@@ -451,14 +434,14 @@ export function nowledgeCliOnlyPostSetup(): SandboxCommand {
 /** codexAgent(...) 的 CLI-only 变体:装插件 + hooks,但不注册 MCP,读写全走 `nmem` CLI。 */
 export function nowledgeCodexCliOnlyConfig(): Pick<
   CodexConfig,
-  "env" | "plugins" | "configFile" | "postSetup" | "preTeardown"
+  "env" | "plugins" | "configFile" | "before" | "after"
 > {
   return {
     env: {},
     plugins: [nowledgePlugin],
     configFile: "configs/codex/nowledge.toml",
-    postSetup: [nowledgePostSetup(), nowledgeCliOnlyPostSetup(), bindAgentToNowledgeSpace("codex")],
-    preTeardown: [nowledgeVerifyRemoteAlive()],
+    before: [nowledgeAgentBefore(), nowledgeCliOnlyAgentBefore(), bindAgentToNowledgeSpace("codex")],
+    after: [nowledgeVerifyRemoteAlive()],
   };
 }
 
@@ -486,10 +469,10 @@ export const nowledgeClaudePlugin: ClaudeCodePluginSpec = {
 };
 
 /** claudeCodeAgent(...) 的 Nowledge Mem 配置增量;apiKey/baseUrl 等由实验文件自带,这里只叠插件。 */
-export function nowledgeClaudeConfig(): Pick<ClaudeCodeConfig, "plugins" | "postSetup" | "preTeardown"> {
+export function nowledgeClaudeConfig(): Pick<ClaudeCodeConfig, "plugins" | "before" | "after"> {
   return {
     plugins: [nowledgeClaudePlugin],
-    postSetup: [bindAgentToNowledgeSpace("claude")],
-    preTeardown: [nowledgeVerifyRemoteAlive()],
+    before: [bindAgentToNowledgeSpace("claude")],
+    after: [nowledgeVerifyRemoteAlive()],
   };
 }

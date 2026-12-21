@@ -1,6 +1,11 @@
 import { defineEval } from "niceeval";
 import { commandSucceeded } from "niceeval/expect";
 import { prepareRepo } from "../fixture.ts";
+import { loadText } from "niceeval/loaders";
+
+// 隐藏判据在发现期读入,内容进入这条 Eval 的身份;agent 结束后才写进 Sandbox。
+const hiddenTooltipInteractionBehavior = await loadText(new URL("tests/tooltip-interaction-behavior.spec.js", import.meta.url));
+const runTests = await loadText(new URL("tests/run-tests.sh", import.meta.url));
 
 // 挖自真实合入 PR ReactTooltip/react-tooltip#1275(不让被测 agent 看到 PR 号/commit)。merge commit
 // cd6a0ff20864264de012460f7f5cfacf6c259850 提供隐藏测试的权威 post-fix 内容。Bug:openOnClick 下点击
@@ -46,17 +51,8 @@ export default defineEval({
       )
       .then((turn) => turn.succeeded().orStop());
 
-    await t.sandbox.uploadFile(
-
-      new URL("tests/tooltip-interaction-behavior.spec.js", import.meta.url),
-
-      "src/test/tooltip-interaction-behavior.spec.js",
-
-    );
-    await t.sandbox.uploadFile(
-      new URL("tests/run-tests.sh", import.meta.url),
-      "tests/run-tests.sh",
-    );
+    await t.sandbox.writeText("src/test/tooltip-interaction-behavior.spec.js", hiddenTooltipInteractionBehavior);
+    await t.sandbox.writeText("tests/run-tests.sh", runTests);
 
     t.check(await t.sandbox.runCommand("bash", ["tests/run-tests.sh"]), commandSucceeded());
   },

@@ -44,7 +44,7 @@ export default defineConfig({
   // compare 的重型仓库题与链式记忆题按 30 分钟设计；全局值不能把实验级上限截回 10 分钟。
   timeoutMs: 1_800_000,
 
-  // 全局硬上限同时约束多实验首次 SetupPrefix miss，避免多个 Attempt 并发编译
+  // 全局硬上限同时约束多实验首次 Before Cache miss，避免多个 Attempt 并发编译
   // mempal/remem 形成 cache stampede 并触发 OOM；各实验仍按 Eval Group 设置 lane 并发。
   // 另见 memory: niceeval-budget-probe-starves-global-semaphore。
   //
