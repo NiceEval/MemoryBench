@@ -3,21 +3,11 @@ import { dockerSandbox } from "niceeval/sandbox";
 import { bubAgent } from "niceeval/adapter";
 import { BUB_BASE_IMAGE, memorybenchBaseSetup } from "../shared/sandbox-base.ts";
 
-// 文件夹 compare = 唯一一组【可对比】的实验:同一批记忆 eval、同一个模型(gpt-5.6-luna)。
-// 实验名不携带模型名。`niceeval exp compare` 跑整组。
+// compare 组唯一一组【可对比】的实验：同一批题、同一个模型(gpt-5.6-luna)，实验名不带模型名。
 //
-// **这一条是 bub 的 no-memory baseline,不是 tape 记忆条件**(2026-08-04 更正,此前文件头写的
-// 「bub 默认 tape 开 = 带 tape 记忆」是错的)。根据 niceeval docs「内置 agent 能力表」,bub 的
-// tape(`~/.bub/tapes/<hash>.jsonl`)有两个身份:① adapter 读它当 transcript;② `--session-id`
-// 的**会话续接**——而那一栏指的是同一条 Attempt 内跨轮(配 `t.newSession()` 用),不是跨 eval。
-// Eval Group 会复用 Sandbox，但 bub 只把 tape 用于同一 Attempt 的会话续接；本实验不提供
-// 跨 Eval 的 tape 检索能力，因此仍是 no-memory baseline。
-// 这和 remem 那条已确诊的 caveat 同构(见 shared/remem.ts):接线没错,但记忆没积累。
-//
-// 所以它的用途是**同模型下 bub vs codex 的 agent 对照**(对 codex.ts),以及将来
-// bub-tape 变体的 baseline。真要采 tape 记忆条件,得照 obelisk/remem 的做法另开一个变体文件:
-// tape 归档/还原钩子，且**前提是先零成本验证
-// bub 到底有没有跨 session 检索历史 tape 的能力**——文档没有任何一处说它会。
+// 这一条是 Bub 的 **no-memory baseline，不是 tape 记忆条件**：bub 的 tape 只用于同一 Attempt 内的会话续接
+// 与 transcript，本实验不提供跨 Eval 的 tape 检索，所以用途是「同模型下 bub vs codex 的 Agent 对照」。
+// 要采 tape 记忆条件，须先零成本验证 bub 是否有跨 session 检索历史 tape 的能力，再另开变体文件。
 export default defineExperiment({
   description: "bub · gpt-5.6-luna",
   labels: { line: "bub", memory: "baseline" },  // 报告坐标必须随 sealed Run 保存，网页不读取私有 flags

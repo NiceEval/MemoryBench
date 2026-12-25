@@ -48,8 +48,7 @@ export default defineEval({
           "Environment notes: dependencies are already installed (Node, npm). You can scope the existing Vitest " +
           "suite to whatever file you're iterating on with `npx vitest run <path-to-file>`. Fix the library " +
           "source; do not just add workarounds in test files.",
-      )
-      .then((turn) => turn.succeeded().orStop());
+      );
 
     await t.sandbox.writeText("test/unit/plugins/Thumbnails.spec.ts", hiddenThumbnails);
     await t.sandbox.writeText("tests/run-tests.sh", runTests);

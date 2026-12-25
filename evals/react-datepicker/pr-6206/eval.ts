@@ -43,8 +43,7 @@ export default defineEval({
           "Environment notes: this is a Node/TypeScript project managed with Yarn (Berry) via Corepack; " +
           "dependencies are already installed (re-run `corepack enable && yarn install --immutable` if you " +
           "ever need to). Tests use Jest — run a single file with `node_modules/.bin/jest <path>`.",
-      )
-      .then((turn) => turn.succeeded().orStop());
+      );
 
     await t.sandbox.writeText("src/test/timezone_test.test.tsx", hiddenTimezoneTest);
     await t.sandbox.writeText("tests/run-tests.sh", runTests);

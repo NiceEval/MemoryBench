@@ -1,4 +1,5 @@
-import { ExperimentFatalError, resolveEnvCredential } from "niceeval";
+import { ExperimentFatalError } from "niceeval";
+import { resolveEnvCredential } from "niceeval/adapter";
 import { shared } from "niceeval/adapter";
 import type { ClaudeCodeConfig, ClaudeCodePluginSpec, CodexConfig, CodexPluginSpec } from "niceeval/adapter";
 import { shellQuote } from "niceeval/sandbox";

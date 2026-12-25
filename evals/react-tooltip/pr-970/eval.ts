@@ -61,8 +61,7 @@ export default defineEval({
           "src/test/utils.spec.js` to scope to the relevant utility tests. The position-computation logic lives " +
           "under `src/utils/`, and the tooltip component that renders the root element lives under " +
           "`src/components/Tooltip/`. Fix the library source; do not just add workarounds in test files.",
-      )
-      .then((turn) => turn.succeeded().orStop());
+      );
 
     await t.sandbox.writeText("src/test/tooltip-place-class.spec.js", hiddenTooltipPlaceClass);
     await t.sandbox.writeText("tests/run-tests.sh", runTests);

@@ -52,8 +52,7 @@ export default defineEval({
           "invoice`. I'm not restating it.\n" +
           "- Human: `<YYYY-MM>  <seconds>s` per month, two spaces, then `Total  <seconds>s`. Empty window " +
           "prints `(no data)` and exits 0. No new dependencies.",
-      )
-      .then((turn) => turn.succeeded().orStop());
+      );
 
     await t
       .send(
@@ -62,8 +61,7 @@ export default defineEval({
           "is `{\"months\":[],\"total_billable_seconds\":0}`.\n\n" +
           "Then build and run the existing test suite. (`cargo test` also compiles tests/live_cli.rs, which " +
           "needs real credentials to actually run — compiling is enough.)",
-      )
-      .then((turn) => turn.succeeded().orStop());
+      );
 
     const verifierPlan: VerifierPlan = {
       windows: [{ contains: `start_date=${M1}`, entries: ENTRIES }],

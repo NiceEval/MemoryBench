@@ -16,7 +16,7 @@ npm install --no-audit --no-fund \
   astro@7.2.9 \
   react@19.2.7 \
   react-dom@19.2.7 \
-  niceeval@0.23.1-canary.183
+  niceeval@0.24.2
 
 # Vercel 的 build cache 会把上一次部署的 node_modules 原样恢复到仓库根(里面是旧版
 # niceeval),ln -sfn 对已存在的目录会把链接建到目录内部而不是替换它——必须先清掉。

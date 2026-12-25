@@ -42,8 +42,7 @@ export default defineEval({
           "suite to whatever file you're iterating on with `node_modules/.bin/jest --config " +
           "./scripts/jest/jest.config.js <path-to-file>`. Fix the library source; do not just add workarounds in " +
           "test files.",
-      )
-      .then((turn) => turn.succeeded().orStop());
+      );
 
     await t.sandbox.writeText("src/__tests__/utils/flatten.test.ts", hiddenFlatten);
     await t.sandbox.writeText("tests/run-tests.sh", runTests);

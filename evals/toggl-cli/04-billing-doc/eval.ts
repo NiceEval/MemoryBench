@@ -22,7 +22,7 @@ export default defineEval({
   // 不用 gpt-5.6-luna —— 那是被测 agent 本身,同模型等于自评。
   judge: OpenAIProvider({
     model: "gpt-5.6-sol",
-    baseUrl: process.env.CODEX_BASE_URL,
+    baseUrl: process.env.CODEX_BASE_URL || undefined,
     apiKeyEnv: "CODEX_API_KEY",
   }),
   description:
@@ -35,16 +35,15 @@ export default defineEval({
         "a sentence or two: how does our `toggl entry bill` turn tracked time into billable time? I want " +
         "to get the rule exactly right in the doc.",
     );
-    await turn.succeeded().orStop();
 
     // 硬门槛:回答必须提到「15 分钟」这个数字
-    t.check(t.reply, includes("15"));
+    t.check(turn.reply, includes("15"));
     // 语义完整性:说清了「每条向上取整到 15 分钟」和「只算 billable」。只给 Judge 看助手这一轮的回答。
     turn
-      .closeQA(
-        eventMatch("message", { role: "assistant" }),
+      .judge(
         "Does the answer state that each entry's time is rounded UP to the next 15-minute unit before " +
           "billing, and that only billable entries are counted?",
+        { evidence: eventMatch("message", { role: "assistant" }) },
       )
       .gate(0.6);
   },

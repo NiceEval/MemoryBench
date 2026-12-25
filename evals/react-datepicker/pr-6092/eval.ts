@@ -51,17 +51,11 @@ export default defineEval({
           "When multiple months are shown at once (via the `monthsShown` prop) and `monthHeaderPosition` is " +
           "\"middle\" or \"bottom\", each rendered month must get its own independent header in its own " +
           "container — not one shared header for the whole calendar.\n\n" +
-          "This will touch more than one component: the calendar-level component currently owns rendering of " +
-          "the single shared top header and the previous/next buttons, the per-month component will need the " +
-          "ability to optionally render a header block around its own day grid, and the prop needs to be " +
-          "threaded through from the public `DatePicker` API down through the popper/positioning wiring so " +
-          "everything stays consistent.\n\n" +
           "Environment notes: this is a Node/TypeScript project managed with Yarn (Berry) via Corepack; " +
           "dependencies are already installed (re-run `corepack enable && yarn install --immutable` if you " +
           "ever need to). Tests use Jest — run a single file with `node_modules/.bin/jest <path>`. Fix the " +
           "library source under `src/`; do not just add workarounds in test files.",
-      )
-      .then((turn) => turn.succeeded().orStop());
+      );
 
     await t.sandbox.writeText("src/test/month_header_position.test.tsx", hiddenMonthHeaderPosition);
     await t.sandbox.writeText("tests/run-tests.sh", runTests);

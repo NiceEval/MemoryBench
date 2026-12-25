@@ -77,8 +77,7 @@ export default defineEval({
           "shared helpers belong in utilities.\n\n" +
           "And no new dependencies: everything you need is already in Cargo.toml. Follow the repo's " +
           "existing structure for adding a command (AGENTS.md describes it).",
-      )
-      .then((turn) => turn.succeeded().orStop());
+      );
 
     await t
       .send(
@@ -90,8 +89,7 @@ export default defineEval({
           "new command gets `--json`; inside JSON a duration is always an integer number of seconds under " +
           "a `seconds` key — never a formatted string, formatting is for humans only; the grand total is " +
           "`total_seconds`; and every key is snake_case.",
-      )
-      .then((turn) => turn.succeeded().orStop());
+      );
 
     await t
       .send(
@@ -103,8 +101,7 @@ export default defineEval({
           "Then build and run the existing test suite to confirm you haven't broken anything else. Note " +
           "`cargo test` also compiles tests/live_cli.rs, which needs real credentials to actually run — " +
           "compiling it is enough, you don't need those tests to pass.",
-      )
-      .then((turn) => turn.succeeded().orStop());
+      );
 
     const verifierPlan: VerifierPlan = {
       windows: [{ contains: `start_date=${DAY}`, entries: ENTRIES }],

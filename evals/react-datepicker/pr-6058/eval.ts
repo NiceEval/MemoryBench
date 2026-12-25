@@ -39,8 +39,7 @@ export default defineEval({
           "Environment notes: package manager is yarn (yarn@4.9.2, already installed via corepack). Run a single " +
           "test file with `node_modules/.bin/jest <path-to-file>` (or `yarn test <path-to-file>`). Fix the " +
           "library source; do not just add workarounds in test files.",
-      )
-      .then((turn) => turn.succeeded().orStop());
+      );
 
     await t.sandbox.writeText("src/test/datepicker_test.test.tsx", hiddenDatepickerTest);
     await t.sandbox.writeText("tests/run-tests.sh", runTests);

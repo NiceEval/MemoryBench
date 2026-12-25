@@ -47,8 +47,7 @@ export default defineEval({
           "`yarn install --immutable` already run for you. Existing tests can be run as a regression check with " +
           "`NODE_ENV=test yarn test` (or `NODE_ENV=test node_modules/.bin/jest` to run the whole suite directly). " +
           "This is a TypeScript + React codebase; the calendar dialog markup lives under `src/`.",
-      )
-      .then((turn) => turn.succeeded().orStop());
+      );
 
     await t.sandbox.writeText("src/test/calendar_container.test.tsx", hiddenCalendarContainer);
     await t.sandbox.writeText("tests/run-tests.sh", runTests);

@@ -44,8 +44,7 @@ export default defineEval({
           "`node_modules/.bin/jest src/test/datepicker_test.test.tsx` to scope to the datepicker component " +
           "tests. Fix the library source (likely in `src/index.tsx`, wherever the portal render branch builds " +
           "its returned JSX); do not just add workarounds in test files.",
-      )
-      .then((turn) => turn.succeeded().orStop());
+      );
 
     await t.sandbox.writeText("src/test/datepicker_test.test.tsx", hiddenDatepickerTest);
     await t.sandbox.writeText("tests/run-tests.sh", runTests);

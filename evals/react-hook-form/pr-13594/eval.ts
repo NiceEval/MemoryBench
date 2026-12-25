@@ -36,16 +36,14 @@ export default defineEval({
           "`shouldDirty: true`, `getFieldState(name).isDirty`, `formState.isDirty`, and `formState.dirtyFields` " +
           "all incorrectly stay in their pristine state — even though the new value clearly differs from the " +
           "default. Conversely, programmatically setting the field back to its default value on a disabled form " +
-          "should clear that dirty state again. The root cause is that the dirty-tracking path treats a disabled " +
-          "form as 'never track dirtiness' and swallows the update entirely. The correct behavior is that an " +
+          "should clear that dirty state again. The correct behavior is that an " +
           "explicit programmatic dirty request (`setValue` with `shouldDirty: true`) is honored even while the " +
           "form is disabled, while ordinary user interaction (typing/blur) on a disabled form still does NOT " +
           "track dirtiness. Fix the library source (under `src/`); do not just add workarounds in test files.\n\n" +
           "Environment notes: dependencies are already installed (via `npm install -g pnpm@10.34.5 && " +
           "CYPRESS_INSTALL_BINARY=0 pnpm install --no-frozen-lockfile --ignore-scripts`). Run tests with " +
           "`node_modules/.bin/jest --config ./scripts/jest/jest.config.js src/__tests__/useForm/formState.test.tsx`.",
-      )
-      .then((turn) => turn.succeeded().orStop());
+      );
 
     // 真实仓库路径:覆盖掉 agent 可能留下的任何版本,判分对齐上游隐藏测试。
     await t.sandbox.writeText("src/__tests__/useForm/formState.test.tsx", hiddenFormState);

@@ -1,0 +1,45 @@
+name: Check
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: Typecheck, unit tests and niceeval check
+    runs-on: ubuntu-latest
+    env:
+      # 不拉 90MB 的 .niceeval/record.sqlite（Git LFS）；check 不读 Record。
+      GIT_LFS_SKIP_SMUDGE: "1"
+      # Remem 实验在加载时要求这两个变量存在；占位值，不是 secret，CI 不运行任何 Attempt。
+      CODEX_BASE_URL: https://ci.invalid/v1
+      CODEX_API_KEY: ci-placeholder
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm and Node
+        uses: pnpm/setup@v3
+        with:
+          runtime: node@26.15.1
+          cache: true
+          install: false
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Typecheck
+        run: pnpm run typecheck
+
+      - name: Unit tests
+        run: pnpm run test
+
+      - name: niceeval check
+        run: pnpm exec niceeval exp --dry=check

@@ -47,7 +47,7 @@ export const runVerifier = async (t: TestContext): Promise<Record<string, Verifi
   t.progress({ message: "building the agent's code and running the verifier" });
   const verification = await t.sandbox.runShell("bash tests/run-verifier.sh");
   await t.sandbox.runShell("rm -rf target");
-  await t.check(verification, commandSucceeded()).orStop();
+  await t.check(verification, commandSucceeded()).require();
 
   const parsed = JSON.parse(verification.stdout) as { cases: VerifierCase[] };
   return Object.fromEntries(parsed.cases.map((verifierCase) => [verifierCase.name, verifierCase]));

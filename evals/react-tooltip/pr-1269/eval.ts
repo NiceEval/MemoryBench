@@ -56,8 +56,7 @@ export default defineEval({
           "src/test/tooltip-interaction-behavior.spec.js` to scope to the relevant interaction-behavior tests. " +
           "Fix the library source (likely in the tooltip component and/or its event-handling hook under " +
           "`src/components/Tooltip/`); do not just add workarounds in test files.",
-      )
-      .then((turn) => turn.succeeded().orStop());
+      );
 
     await t.sandbox.writeText("src/test/tooltip-interaction-behavior.spec.js", hiddenTooltipInteractionBehavior);
     await t.sandbox.writeText("tests/run-tests.sh", runTests);

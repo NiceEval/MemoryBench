@@ -47,17 +47,14 @@ export default defineEval({
           "field-array mutator like remove(i) followed immediately by trigger('test') again. After this second " +
           "validation pass, the previously-visible nested per-index error(s) disappear from formState.errors, even " +
           "though the resolver is still reporting them and the indices have simply shifted after the removal.\n\n" +
-          "Fix the library source so that when an existing field-array error is already a plain object carrying " +
-          "nested numeric-indexed errors (not a bare root-only error, and not already an array), it is not " +
-          "coerced/wrapped in a way that hides those nested indices — the root error info and the nested per-index " +
-          "errors must both remain independently readable from formState.errors after subsequent trigger() calls. " +
-          "Do not just add workarounds in test files.\n\n" +
+          "Expected behavior: after the second validation pass, the root error info and the nested per-index " +
+          "errors must both remain independently readable from formState.errors, exactly as they were after the " +
+          "first pass. A field array whose error is only a root-level error must keep behaving as it does today.\n\n" +
           "Environment notes: dependencies are already installed (via `npm install -g pnpm@10.34.5 && CYPRESS_INSTALL_BINARY=0 " +
           "pnpm install --no-frozen-lockfile --ignore-scripts`). Run the relevant tests with `node_modules/.bin/jest --config " +
           "./scripts/jest/jest.config.js src/__tests__/useFieldArray.test.tsx`. Fix the library source; do not " +
           "just edit tests.",
-      )
-      .then((turn) => turn.succeeded().orStop());
+      );
 
     // 真实仓库路径:覆盖掉 agent 可能留下的任何版本,判分对齐上游隐藏测试。
     await t.sandbox.writeText("src/__tests__/useFieldArray.test.tsx", hiddenUseFieldArray);

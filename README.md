@@ -2,7 +2,7 @@
 
 [English](README.en.md) · [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-Powered by [NiceEval](https://github.com/CorrectRoadH/NiceEval)
+Powered by [NiceEval](https://github.com/NiceEval/NiceEval)
 
 MemoryBench 是一个针对 coding agent **记忆能力**的评测:同一批真实开发任务、同一个模型,只切换 memory 条件,看最终代码、diff、测试和命令是否真的变好。
 
@@ -25,41 +25,81 @@ memory 的作用不做成额外验收项。真实开发里用户关心的是任�
 
 ## Memory 条件
 
-| 条件 | 状态 |
-|---|---|
-| no-memory baseline | 已接入 |
-| bub + Tape | 已接入 |
-| Codex / Claude Code host memory | 已接入 |
-| mempal | 已接入 |
-| Nowledge Mem | 已接入 |
-| Mem0 | 已接入(codex;见 `experiments/shared/mem0.ts`) |
+| 条件 | 状态 | Experiment |
+|---|---|---|
+| no-memory baseline（Codex） | 有实验 | `compare/codex` |
+| no-memory baseline（Bub，同模型的 Agent 对照；**不是** Tape 记忆条件） | 有实验 | `compare/bub` |
+| mempal | 有实验 | `compare/codex-mempal` |
+| obelisk | 有实验 | `compare/codex-obelisk` |
+| remem | 有实验 | `compare/codex-remem` |
+| Signalbox 记忆题组（Codex 无记忆 / Codex + mempal） | 有实验 | `signalbox/codex`、`signalbox/codex-mempal` |
+| Nowledge Mem | 只有接线代码，当前无实验使用 | `experiments/shared/nowledge.ts`、`temporarily-disabled/codex-nowledge.ts` |
+| Mem0 | 只有接线代码，当前无实验使用 | `experiments/shared/mem0.ts` |
+| Claude Code 变体（mempal / Nowledge） | 只有接线代码，当前无实验使用 | `experiments/shared/` |
 
-
-完整候选列表见 [docs/benchmarks.md](docs/benchmarks.md)。
+候选列表见 [docs/benchmarks.md](docs/benchmarks.md)。
 
 ## Quickstart
 
+先跑不花钱的命令，再决定要不要跑付费的：
+
 ```sh
-git clone https://github.com/CorrectRoadH/MemoryBench.git
+git clone https://github.com/NiceEval/MemoryBench.git
 cd MemoryBench
-pnpm i
-pnpm exec niceeval exp compare
+pnpm install
+cp .env.example .env            # 付费运行需要填 CODEX_* 等代理凭据；下面免费命令不需要
+pnpm exec niceeval exp --dry=check  # 免费：校验所有 Experiment 与 Sandbox 选择
+pnpm exec niceeval exp list         # 免费：列出 Experiment
 ```
+
+`--dry` 只规划不运行，免费，会显示每个格子是沿用还是需要重跑：
+
+```sh
+pnpm exec niceeval exp compare/codex downshift/ --dry
+```
+
+付费命令（会启动 Docker Sandbox 并调用模型，先看 `--dry`）：
+
+```sh
+pnpm exec niceeval exp compare/codex downshift/pr-1414   # 付费：单题切片，一次 Attempt
+pnpm exec niceeval exp compare                           # 付费：5 个条件 × 36 题的整套矩阵
+```
+
+重跑整批要花真钱，先和维护者确认。
+
+## 历史结果
+
+`.niceeval/record.sqlite`（Git LFS，约 90MB）是线上报告的数据源，由 niceeval 0.14 写出，格式是
+`niceeval.project-database/0.15`。当前依赖的 niceeval 0.24 **不能读取它**。
+新结果写进旁边的 `.niceeval/record-4.sqlite`：先执行一次 `pnpm exec niceeval run upgrade` 建库，旧文件不会被改动；
+建库前 `--dry` 和正式运行都会拒绝执行，`--dry=check` 不受影响。niceeval 0.14.3 可以完整读出：
+
+```sh
+mkdir -p /tmp/memorybench-history && cd /tmp/memorybench-history
+npm init -y && npm install niceeval@0.14.3
+cp <仓库路径>/.niceeval/record.sqlite ./rec.sqlite     # 只读副本，不要在原文件上操作
+./node_modules/.bin/niceeval show --all --record rec.sqlite             # 总览与全部 Attempt
+./node_modules/.bin/niceeval show @<locator> --execution --record rec.sqlite   # 单个 Attempt 的对话与命令
+```
+
+读取只用 `show`，不要直接解析 SQLite。0.14 的 `show` 语法与当前版本不同，以其 `show --help` 为准。
 
 ## Reporting issues
 
-在 [GitHub](https://github.com/CorrectRoadH/memorybench/issues) 上报 eval 定义、memory 条件接线或报告展示的问题。
+在 [GitHub](https://github.com/NiceEval/MemoryBench/issues) 上报 eval 定义、memory 条件接线或报告展示的问题。
 
 ## 仓库结构
 
 ```txt
-memorybench/
-├─ evals/                  # 每个上游仓库一个目录的真实开发任务（downshift、react-hook-form 等）与链式题 toggl-cli
-├─ experiments/            # 可比较的运行矩阵
-│  ├─ shared/              # 记忆条件的跨实验封装，不重写 adapter
-│  └─ compare/             # codex · bub · mempal · obelisk · remem
+MemoryBench/
+├─ evals/                  # 每个上游仓库一个目录的真实开发任务，外加链式题 toggl-cli 与记忆题组 signalbox
+├─ experiments/
+│  ├─ compare/             # 可比较的五个条件（codex · bub · mempal · obelisk · remem）
+│  ├─ signalbox/           # Signalbox 的无记忆 / mempal 对照，不进 compare 矩阵
+│  └─ shared/              # 记忆条件的跨实验封装，不重写 adapter
 ├─ plugins/                # Sandbox 准备用的小工具
-├─ workspaces/             # 拷进沙箱的起始仓库
+├─ workspaces/signalbox/   # Signalbox 的起始仓库
+├─ configs/                # 各 Agent 的配置文件片段
 ├─ website/                # Astro 静态站；构建期读取 NiceEval Inspection documents
 ├─ docs/benchmarks.md      # SWE benchmark 调研与候选题
 └─ niceeval.config.ts      # 全局超时与并发安全上限
@@ -76,6 +116,6 @@ memorybench/
     title  = {MemoryBench: Evaluating Coding Agent Memory on Real Development Tasks},
     author = {CorrectRoadH},
     year   = {2026},
-    note   = {https://github.com/CorrectRoadH/MemoryBench}
+    note   = {https://github.com/NiceEval/MemoryBench}
 }
 ```

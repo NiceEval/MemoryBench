@@ -50,8 +50,7 @@ export default defineEval({
           "suite to whatever file you're iterating on with `node_modules/.bin/jest <path-to-file>` (or " +
           "`npx kcd-scripts test --no-watch <path-to-file>`). Fix the library source; do not just add " +
           "workarounds in test files.",
-      )
-      .then((turn) => turn.succeeded().orStop());
+      );
 
     await t.sandbox.writeText("src/hooks/useCombobox/__tests__/props.test.js", hiddenProps);
     await t.sandbox.writeText("src/hooks/useSelect/__tests__/props.test.js", hiddenProps2);

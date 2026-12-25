@@ -194,8 +194,8 @@ importers:
         specifier: 4.1.4
         version: 4.1.4
       niceeval:
-        specifier: 0.23.1-canary.183
-        version: 0.23.1-canary.183(bare-buffer@3.7.4)(dockerode@5.0.1)(redis@6.4.0)(ssh2@1.17.0)
+        specifier: 0.24.2
+        version: 0.24.2(bare-buffer@3.7.4)(dockerode@5.0.1)(redis@6.4.0)(ssh2@1.17.0)
       react:
         specifier: ^19.2.7
         version: 19.2.7
@@ -1641,8 +1641,8 @@ packages:
     resolution: {integrity: sha512-WmmLty1YWwJl9yZi77v2dVIV6X2kuYV8YYBI/G3LWGKdGHmHUvL1z7FW0iDvEvGAwNEoc5x1tOOOyDnf5jJw/w==}
     engines: {node: '>= 10'}
 
-  niceeval@0.23.1-canary.183:
-    resolution: {integrity: sha512-Tr0Gzacm9cQOf/LubaxfHF/6xJ1yElMkxSVTOniYLur7BAmZWHyBHT7kRY2aA2ToWg4kRMLWBtIlvo0hdeAhmA==}
+  niceeval@0.24.2:
+    resolution: {integrity: sha512-8PLM0auCazuM6+sPW1Pua+anKNIF3TEC4z7fJuu5QVAZ0bg7Judqfu3M3b4sH5EGw8CbgDADZGCafS1BJtkjng==}
     engines: {node: '>=24.15.0'}
     hasBin: true
     peerDependencies:
@@ -1651,7 +1651,6 @@ packages:
       '@earendil-works/pi-coding-agent': 1.5.2
       '@opentelemetry/exporter-trace-otlp-http': '>=0.200.0'
       '@opentelemetry/sdk-trace-node': '>=2.0.0'
-      '@vercel/sandbox': '>=2.0.0'
       ai: '>=5.0.0'
       braintrust: '>=0.0.150'
       dockerode: '>=4.0.0'
@@ -1667,8 +1666,6 @@ packages:
       '@opentelemetry/exporter-trace-otlp-http':
         optional: true
       '@opentelemetry/sdk-trace-node':
-        optional: true
-      '@vercel/sandbox':
         optional: true
       ai:
         optional: true
@@ -3396,7 +3393,7 @@ snapshots:
 
   neotraverse@1.0.1: {}
 
-  niceeval@0.23.1-canary.183(bare-buffer@3.7.4)(dockerode@5.0.1)(redis@6.4.0)(ssh2@1.17.0):
+  niceeval@0.24.2(bare-buffer@3.7.4)(dockerode@5.0.1)(redis@6.4.0)(ssh2@1.17.0):
     dependencies:
       '@effect/platform-node': 4.1.4(effect@4.1.4)(redis@6.4.0)
       '@effect/platform-node-shared': 4.1.4(effect@4.1.4)

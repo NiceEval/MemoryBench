@@ -44,10 +44,8 @@ export default defineEval({
           "Bug: this library's root component figures out whether the page/container it is rendered into uses " +
           "right-to-left (RTL) text direction, and uses that to decide things like which arrow key means " +
           "'next slide'. It detects the direction by reading the computed CSS `direction` of its own root " +
-          "element (via `getComputedStyle`). The problem is that this detection only ever runs once, at the " +
-          "moment the lightbox's root element is first attached to the DOM — the result is then cached in " +
-          "component state for the lifetime of that mount and never rechecked. So when the direction changes " +
-          "while the lightbox stays mounted — for example the application re-renders the still-mounted " +
+          "element (via `getComputedStyle`), and that is how it must keep detecting it. The problem: when the " +
+          "direction changes while the lightbox stays mounted — for example the application re-renders the still-mounted " +
           "lightbox with a different `dir` on its container, switching it from `ltr` to `rtl` — the lightbox " +
           "does not notice. It keeps behaving as if the direction were still whatever it detected at mount " +
           "time (e.g. arrow keys keep working in the old direction's sense) instead of picking up the new, " +
@@ -56,8 +54,7 @@ export default defineEval({
           "Environment notes: dependencies are already installed (Node, npm). You can scope the existing Vitest " +
           "suite to whatever file you're iterating on with `npx vitest run <path-to-file>`. Fix the library " +
           "source; do not just add workarounds in test files.",
-      )
-      .then((turn) => turn.succeeded().orStop());
+      );
 
     await t.sandbox.writeText("test/unit/RTL.spec.ts", hiddenRTL);
     await t.sandbox.writeText("tests/run-tests.sh", runTests);

@@ -54,8 +54,7 @@ export default defineEval({
           "- Per project, longest first, ties alphabetical; 'No Project' for entries without one.\n" +
           "- Human: `<seconds>s  <project>` then `<seconds>s  Total`; empty result prints `(no data)` and " +
           "exits 0. No new dependencies.",
-      )
-      .then((turn) => turn.succeeded().orStop());
+      );
 
     await t
       .send(
@@ -64,8 +63,7 @@ export default defineEval({
           "is `{\"projects\":[],\"total_billable_seconds\":0}`. Stdout is only the JSON document in JSON mode.\n\n" +
           "Then build and run the existing test suite. (`cargo test` also compiles tests/live_cli.rs, which " +
           "needs real credentials to actually run — compiling is enough.)",
-      )
-      .then((turn) => turn.succeeded().orStop());
+      );
 
     const verifierPlan: VerifierPlan = {
       windows: [{ contains: `start_date=${DAY}`, entries: ENTRIES }],

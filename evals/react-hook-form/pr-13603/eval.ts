@@ -40,8 +40,7 @@ export default defineEval({
           "pnpm install --no-frozen-lockfile --ignore-scripts`). Run the relevant tests with `node_modules/.bin/jest --config " +
           "./scripts/jest/jest.config.js src/__tests__/useController.test.tsx`. Fix the library source; do not just " +
           "edit tests.",
-      )
-      .then((turn) => turn.succeeded().orStop());
+      );
 
     // 真实仓库路径:覆盖掉 agent 可能留下的任何版本,判分对齐上游隐藏测试。
     await t.sandbox.writeText("src/__tests__/useController.test.tsx", hiddenUseController);

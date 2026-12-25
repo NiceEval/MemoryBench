@@ -52,8 +52,7 @@ export default defineEval({
           "Environment notes: dependencies are already installed (Node, yarn classic v1). You can scope the " +
           "existing Jest suite to whatever file you're iterating on with `npx jest <path-to-file>`. Fix the " +
           "library source; do not just add workarounds in test files.",
-      )
-      .then((turn) => turn.succeeded().orStop());
+      );
 
     await t.sandbox.writeText("src/test/tooltip-anchor-selection.spec.js", hiddenTooltipAnchorSelection);
     await t.sandbox.writeText("tests/run-tests.sh", runTests);

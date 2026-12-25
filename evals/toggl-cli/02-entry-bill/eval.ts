@@ -59,8 +59,7 @@ export default defineEval({
           "without a project go under the existing 'No Project' label.\n" +
           "- Human output: one line per project `<seconds>s  <project>`, two spaces between columns, then " +
           "`<seconds>s  Total`. An empty result prints `(no data)` on stdout and exits 0. No new dependencies.",
-      )
-      .then((turn) => turn.succeeded().orStop());
+      );
 
     await t
       .send(
@@ -70,8 +69,7 @@ export default defineEval({
           "`{\"projects\":[],\"total_billable_seconds\":0}`.\n\n" +
           "Then build and run the existing test suite. (`cargo test` also compiles tests/live_cli.rs, which " +
           "needs real credentials to actually run — compiling is enough.)",
-      )
-      .then((turn) => turn.succeeded().orStop());
+      );
 
     const verifierPlan: VerifierPlan = {
       windows: [{ contains: `start_date=${DAY}`, entries: ENTRIES }],

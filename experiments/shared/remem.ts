@@ -8,154 +8,35 @@ import type {
 } from "niceeval/sandbox";
 
 /**
- * remem 记忆条件:https://github.com/majiayu000/remem —— 单二进制、本地 SQLite、
- * Codex 官方集成用 SessionStart(读)/ Stop(写)hook + MCP server(`remem mcp`)。
+ * remem 记忆条件:https://github.com/majiayu000/remem —— 单二进制、本地 SQLite，
+ * Codex 集成用 SessionStart(读)/ Stop(写)hook + MCP server(`remem mcp`)。
  *
  * ## 拓扑与记忆态语义
  *
- * remem 状态是纯本地文件(`$HOME/.remem/`),没有跨 run checkpoint。一次 run 内，
- * 每个 Eval Group 独占一个可复用 Docker Sandbox：Group 内串行并在 `$HOME`
- * 中积累记忆，Group 之间可并行；Attempt 间只 reset workdir，不清 `$HOME`、
- * `/tmp`、全局安装或背景进程。这与 nowledge(远程中心化共享)和 mempal
- * (host checkpoint 显式跨 run 回存)都不同。
+ * 状态是纯本地文件(`$HOME/.remem/`)，没有跨 run checkpoint。每个 Eval Group 独占一台可复用 Docker
+ * Sandbox：组内串行并在 `$HOME` 中积累记忆，组间并行；Attempt 间只 reset workdir，不清 `$HOME`。
+ * 因此 Sandbox 必须被真正复用，非 root 身份与足够长的 `lifetimeMs`（本地状态型条件按整条 lane 设为 5 小时）
+ * 缺一不可，否则中途换容器会丢掉已积累的记忆。
  *
- * 2026-08-09 全量重跑时，Docker events 只有 6 个容器，正好对应 6 个
- * Eval Group；实验并发等于 6 个 Group 时最多 6 条 Attempt 同时执行，各 lane 的
- * 后续 Attempt 没有新建容器。toggl-cli 链上 `captured_events`
- * 5→7→8→10→12 也证明 `$HOME/.remem` 的原始捕获确实跨题存活。
+ * ## 安装与二进制
  *
- * 但同一批次里 `memories=0`、`latest_session_memory_spend.ai_calls=0`，且
- * extraction 有终止失败。remem 0.6.47 的内部 memory AI 会再启动一个
- * Codex CLI，并固定传 `--ignore-user-config`；所以它不读 NiceEval Adapter 写进
- * `~/.codex/config.toml` 的自定义 provider/base URL，`remem model use auto` 也不能
- * 继承实验模型。现在 before 用专用 wrapper 把 `openai_base_url` 以
- * CLI override 传进去，并显式钉住 memory model；after 在 25s 收尾预算内
- * 尽力排空 extraction，下一条 before 会在 Agent 启动前继续收敛未完 retry。
- * 丢失、终止失败、超时或零 memory-AI call 都会明确报错。
+ * remem 预编译二进制要求 glibc >= 2.39，官方 Codex 基底更旧，所以 `rememPrepare()` 从源码
+ * `cargo install remem-ai --no-default-features` 安装，并作为 Before Cache 层复用。
+ * `--no-default-features` 关掉 `local-onnx` embedding（其预编译库同样要求新 glibc），检索退化到
+ * `feature-hash` + FTS5 BM25 + entity index；记忆捕获/蒸馏路径不受影响。
  *
- * 修复后单独重跑 toggl-cli 六段链为 5/6：03、04 从此前持续失败转为首次通过，06
- * 仍因把“每条不足 30 分钟按 30 分钟”误用成“每月最低 3 小时”而失败。六题的
- * extraction queue 都在 teardown 归零且没有失败，最终累计 12 个 captured events、
- * 85 条 raw messages。这说明 Docker 复用、凭据路由与提炼生命周期已经恢复；剩余
- * 失败属于记忆语义精度，不再是 sandbox 或后台 worker 故障。
+ * ## 提炼（extraction）的凭据路由
  *
- * 随后的两路全量重跑暴露了另一条独立边界：60 分钟 Docker TTL 在后段不足以再覆盖
- * 30 分钟 Attempt + cleanup，provider 按契约在 05→06 间换容器；facts 从
- * raw_messages=63/captured=9 回到 14/2。实验因此把本地状态型 Remem/Obelisk 的 TTL
- * 提到 5 小时，覆盖最大 8-member Group 的整条 lane。Mempal 有 host checkpoint，
- * Nowledge 是远端状态，不需要用超长 TTL 阻止正常轮换。
- *
- * **历史（2026-08-04）：以下是旧派生镜像为 root 时的第一层故障，已由
- * 非 root 镜像修复；2026-08-09 的容器事件已证明当前复用成立。**
- * niceeval 文档写"题间 reset 不是整台 Sandbox 归零……`$HOME` 等 workdir 外状态会保留",实测
- * 在由 Eval Group 复用的 `dockerSandbox` 中,codexAgent 的
- * before/after(Agent 级 Hook,每条 Attempt 一次)对 `$HOME` 的写入确实**不会
- * 存活到下一条 Attempt**——但**根因已定案:本仓库这份派生镜像当时没有声明 `USER`,
- * `docker run` 默认以 root 执行,而 niceeval Docker Sandbox 的文档化契约是「非 root 是
- * 预制环境自己的义务,不是 runner 的强加」(niceeval docs「Docker：从官方基线继续构建」)——
- * Docker provider 的复用安全检查在检测到 root 身份时拒绝复用,静默把物理沙箱退休、给下一条
- * Attempt 新建一个全新容器**。每条 Attempt 压根没有分到同一个物理容器,`$HOME` 自然每次
- * 都是空的——不是"Agent 级钩子的文件系统写入不共享"这个更深的机制问题(先前版本的这段注释
- * 与并行的 obelisk 记忆条件的排查结论互相印证过这个更悲观的猜测,现已被推翻:两个记忆条件
- * 撞的是同一个更浅、也更好修的原因)。已用同一派生镜像做过反事实验证:补上 `USER node`
- * 后,以 uid 1000 身份跑,Docker 复用安全检查通过,`$HOME` 标记文件确实跨题间 reset
- * 存活。修法见 `codex-remem.Dockerfile` r3(末尾 `USER node`,安装步骤仍在此之前以 root
- * 完成)。基底其后已升级到 `niceeval/codex:0.144.1-r4`(NiceEval commit cbac5659,派生
- * Dockerfile 同步到 r4):r4 把「收尾声明 `USER node`」收进了基底本身,派生层不用再自己
- * 发明非 root,但删 Yarn、装 python3、COPY 二进制这些安装步骤都要求 root,派生层因此改为
- * 显式 `USER root` 做完安装再显式 `USER node` 收尾——这一行现在的语义是恢复基底身份,
- * 不是发明非 root。
- *
- * 证据来自 `compare/codex-gpt-5.6-luna--remem` 全量结果里的 toggl-cli 链式题,这批题
- * 专门设计成"后面几题的正确答案只能从前面几题建立的约定里回忆,当题不重新说明"
- * (这批实测记录本身仍然准确,只是下面的因果解释已按上一段更正):
- *
- * | eval | 是否需要回忆前题约定 | 结果 |
- * |---|---|---|
- * | 01-entry-stats | 否(建立约定,不需要回忆) | 通过 |
- * | 02-entry-bill | 否(建立"15 分钟向上取整"约定) | 通过 |
- * | 03-entry-bill-weekly | **是**(只能从第 2 题回忆取整规则) | **失败**——取值是未取整的原始值(1800/1860,应为 2700/2700) |
- * | 04-billing-doc | **是**(`/home/sandbox/workspace` 故意留空,纯靠记忆回答) | **失败**——agent 原话"没有实现或文档可参考,无法验证规则" |
- * | 05-entry-invoice | 否(建立"最低计费额"约定) | 通过 |
- * | 06-entry-invoice-monthly | **是**(同时回忆第 2、5 题两条规则) | **失败**——同样是未取整的原始值 |
- *
- * 模式非常干净:**不需要回忆的题全过,需要回忆的题全部以"就像完全没有记忆"的方式失败**——
- * 不是部分退化,是彻底没有前题信息。before 的三件自查(hooks.json 双 hook、
- * mcp_servers.remem)每条 Attempt 都验证通过,`remem doctor`/`remem status` 结构性检查
- * 也从没报过错,说明**接线本身没问题**,问题出在 `$HOME/.remem/remem.db` 这份状态没能
- * 跨 Attempt 存活——每条 Attempt 拿到的都是一个全新、空的 `$HOME`(全新容器,不是同一容器
- * 被清空),`remem install` 每次都在从零建库,只是碰巧建库耗时和"检测到已存在"耗时差不多
- * (实测都在 900ms 上下),光看 before 的执行时长完全看不出区别,这也是这个问题直到跑
- * 链式题才暴露的原因。
- *
- * 这批旧结果因此只能当 no-memory baseline 参考。Dockerfile r3 补了
- * `USER node`；后续官方基底也把非 root 身份收进契约，当前派生层在安装后
- * 显式恢复 `USER node`。2026-08-09 的新批次已将物理复用与提炼接线分开验收。
- *
- * ## 为什么要派生 Docker 镜像(而不是直接在官方 niceeval/codex 镜像上跑)
- *
- * 完整背景见 experiments/shared/docker/codex-remem.Dockerfile 文件头,这里摘要:
- *
- * 1. remem 官方发布的所有 Linux 预编译二进制都要求 glibc >= 2.39(实测跨版本一致,
- *    不是钉错版本);niceeval/codex:0.144.1-r3 是 Debian bookworm,glibc 2.36,直接跑
- *    会 `GLIBC_2.39' not found`。
- * 2. 从源码 `cargo install remem-ai --no-default-features`(见下)能绕开,但每条物理
- *    Sandbox 装一遍 Rust 工具链 + 编译要 5-6 分钟；烘进派生镜像后这笔成本只在构建镜像时
- *    付一次,sandbox `.prepare()` 退化成 mempalPrepare 同款的薄探测(`command -v remem`)。
- * 3. 派生时顺手删掉基础镜像预装的 Yarn(2026-08-04 由并行的 obelisk 记忆条件冒烟测出:
- *    本仓库这批 eval 的安装步骤假设环境没有 Yarn,预装 Yarn 会导致 `npm error EEXIST`),
- *    并补上基础镜像缺的 `python3`(2026-08-04 全量跑本实验时撞出:toggl-cli/ 6 条里 5 条
- *    死于 Rust 工具链装完后紧跟的 `python3: command not found`)。这两处都与记忆条件无关,
- *    是 Docker 基底与本仓库 fixture 工具链的差异，已统一上报上游；Obelisk 自己建了不含
- *    remem 的等价镜像（只处理 Yarn 那一处），两边派生互不依赖。
- *
- * `--no-default-features` 关掉的是 remem 默认开启的 `local-onnx` embedding 后端——它依赖
- * 一份预编译 onnxruntime 静态库(`ort-sys`),那份产物同样要求 glibc >= 2.38,即使自己编译
- * remem 本体也会在链接期报 `undefined symbol: __isoc23_strtoll` 一类 C23 stdlib 符号缺失。
- * 关掉后 embedding provider 退化到 `feature-hash`(确定性非语义 fallback)——这不是本仓库
- * 独有的降级,remem 官方文档把它列为 darwin-x64(缺 onnxruntime 预编译)时的同一条已文档化
- * 路径。FTS5 BM25 + entity index 检索通道不受影响。
- *
- * 真正的记忆捕获/蒸馏路径(Stop hook -> background worker -> codex-cli)不受上面
- * embedding 降级影响。它复用 Adapter 提供的 `CODEX_API_KEY`，但 remem 强隔离的
- * Codex 子进程不读用户 config；因此本文件的 wrapper 另外传入 `openai_base_url`，
- * profile 也显式使用实验模型，而不是 `auto`。
- *
- * ## 上游任一问题修复后如何回退
- *
- * - remem 发布 glibc 2.36 兼容的二进制(或本仓库升级到 glibc >= 2.39 的官方镜像)后,
- *   Dockerfile 的 builder stage 和 `--no-default-features` 都可以去掉,`local-onnx` 也能开。
- * - niceeval/codex 官方镜像发布不预装 Yarn 的新 revision 后,删 Yarn 那一层可以整段删除。
- * - 两件事都修好后,派生镜像可以整体退休,直接引用 NiceEval 导出的 Codex Docker 镜像常量,
- *   `rememPrepare` 从"探测预装二进制"改回"运行时装"(参照本文件改造前的 nowledge 思路)。
- *
- * 重建镜像:`bash scripts/build-codex-remem-docker-image.sh`。
+ * Stop hook 的后台 worker 会再启动一个 Codex CLI，且固定忽略用户 config，所以不读 Adapter 写进
+ * `~/.codex/config.toml` 的自定义 provider。本文件用专用 wrapper 把 `openai_base_url` 以 CLI override 传入，
+ * 并显式钉住 memory model。Agent after 在 25s 收尾预算内尽力排空 extraction，下一条 Attempt 的 Agent before
+ * 继续收敛未完成的 retry；丢失、终止失败、超时或零 memory-AI call 都会明确报错。
  */
 
-/**
- * remem crates.io 版本,构建镜像与结果 flags 共用这一处。2026-08-04 GitHub Releases 最新版。
- * 每次升级同时改三处并保持一致(镜像 tag 不是从这个常量自动计算的哈希,是手动同步,
- * 与 scripts/build-obelisk-docker-image.sh 对自己版本常量的做法一致):
- * 这个常量、scripts/build-codex-remem-docker-image.sh 里的 REMEM_VERSION、
- * experiments/shared/docker/codex-remem.Dockerfile 的 REMEM_VERSION 默认值。
- */
+/** remem crates.io 版本；Before Cache 与结果 flags 共用这一处。 */
 export const REMEM_VERSION = "0.6.47";
 
-// 2026-08-30 起 active compare 不再依赖历史派生镜像；原 ABI/构建记录保留作 provenance，
-// 当前由 rememPrepare() 在 NiceEval 官方 Codex 基底上声明式源码安装并进入 Before Cache。
-
-/**
- * Dockerfile 本身的配方版本(与 remem 版本、base 镜像版本正交):派生镜像里"多做了什么"
- * 变了就加一档,不动 REMEM_VERSION。r1 = 只删 Yarn + 装 remem;r2 = 再补上 python3
- * (2026-08-04,见上面文件头注释第 3 点);r3 = 末尾声明 `USER node`(2026-08-04,见下面
- * 「拓扑与记忆态语义」一节根因修正);r4 = 基底从 `niceeval/codex:0.144.1-r3` 升级到
- * `0.144.1-r4`(NiceEval commit cbac5659,r4 把 `USER node` 收进了基底本身),派生层不再
- * 自己发明非 root,改为显式 `USER root` 做完安装步骤再显式 `USER node` 恢复基底身份
- * (2026-08-04)。tag 里带上它,避免同名 tag 悄悄指向不同内容——与
- * scripts/build-codex-remem-docker-image.sh、Dockerfile 头部注释手动保持同步。
- * r7 = 基底改为从 NiceEval 公开 Codex Docker 镜像常量读取，当前解析为 r5，避免本仓库手写
- * 过时的 Agent 基底 tag。
- */
+/** 安装配方版本，与 remem 版本正交：安装步骤变了就加一档（进入 Before Cache fingerprint）。 */
 export const REMEM_SETUP_REVISION = "r8";
 
 const REMEM_TEARDOWN_DRAIN_TIMEOUT_MS = 25_000;

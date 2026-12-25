@@ -6,7 +6,7 @@ This repo is a benchmark suite for coding-agent memory conditions. The core rule
 
 ## 工作方式约定记在这里
 
-**工作方式 / 流程偏好一律记录在本文件（AGENTS.md，CLAUDE.md 是它的符号链接），不散落在个人 memory。** 个人 memory 只放调试 know-how、项目状态、上游候选等（见下方「记录问题与 Know-How 的规范」）；「我该怎么协作」这类约定放这里，保证换 agent / 换会话都能读到。
+工作方式与流程偏好一律写在本文件（`CLAUDE.md` 是它的符号链接），不放个人 memory，保证换 agent、换会话都能读到。
 
 ### Git 工作流：直接在当前长期分支上开发
 
@@ -43,7 +43,7 @@ This repo is a benchmark suite for coding-agent memory conditions. The core rule
 - **安全问题不公开**：漏洞或可能泄露秘密的内容走 NiceEval 的 Private Vulnerability Reporting；不得先建公开 Issue、评论或用公开搜索泄露细节。
 - **远端 mutation 每次单独授权**：agent 创建 Issue、评论、改 label 或提交 private report 前，都必须取得用户在当前任务中的明确授权；历史授权、仓库规则和本地草稿都不能代替。本轮未授权时只准备脱敏草稿并向用户请求授权。
 - **Issue URL 是唯一跟进 owner**：成功后在交接中给出 URL；不要把正文、状态或链接再同步成本仓库日志。调查后形成的根因/裁决/know-how 仍按下方 memory 规范记录。
-- **收尾必须对账**：DX 反思时检查本轮是否出现尚无 owner 的 NiceEval 问题；按上述流程查重，并在获得当次授权后提交，否则明确列出待授权草稿。未来不再使用 Frog。
+- **收尾必须对账**：DX 反思时检查本轮是否出现尚无 owner 的 NiceEval 问题；按上述流程查重，并在获得当次授权后提交，否则明确列出待授权草稿。
 
 ## What To Optimize For
 
@@ -54,15 +54,15 @@ This repo is a benchmark suite for coding-agent memory conditions. The core rule
 
 ## Repo Layout
 
-- `evals/`: niceeval task definitions, 每个上游仓库一个目录（`downshift/`、`react-datepicker/`、`react-hook-form/`、`react-tooltip/`、`yet-another-react-lightbox/`），外加自造的链式题 `toggl-cli/` 与冒烟题 `dogfood/`。有私有素材的题使用文件夹入口 `evals/<family>/<id>/eval.ts`，隐藏测试与跑测脚本共址在该题的 `tests/`；题组共享素材放没有 `eval.ts` 的 `_support/`。隐藏判据**一律在 agent 最后一轮之后才写进沙箱**，agent 全程看不到也改不了判据。
+- `evals/`: niceeval task definitions, 每个上游仓库一个目录（`downshift/`、`react-datepicker/`、`react-hook-form/`、`react-tooltip/`、`yet-another-react-lightbox/`），外加自造的链式题 `toggl-cli/` 与记忆题组 `signalbox/`。有私有素材的题使用文件夹入口 `evals/<family>/<id>/eval.ts`，隐藏测试与跑测脚本共址在该题的 `tests/`；题组共享素材放没有 `eval.ts` 的 `_support/`。隐藏判据**一律在 agent 最后一轮之后才写进沙箱**，agent 全程看不到也改不了判据。
   中央 fixtures 目录（`evals/fixtures/`）已于 2026-08-01 删除，隐藏素材一律与题共址，不要再造中央目录。
-- `workspaces/`: 拷进沙箱的起始仓库。目前只有 `dogfood/` 还在用；PR 题改成 clone 真实上游仓库并 reset 到 base commit，所以这里多数目录是没接线的历史遗留。
-- `experiments/`: comparable run matrices for agents and models.
-- `experiments/shared/`: 记忆条件的跨实验封装（`mempal.ts`、`nowledge.ts`）；agent adapters come from `niceeval/adapter`, not this repo.
+- `workspaces/`: 拷进沙箱的起始仓库。目前只有 `signalbox/` 在用；PR 题 clone 真实上游仓库并 reset 到 base commit，不需要这里的目录。
+- `experiments/compare/`: 五个可比较条件（codex、bub、mempal、obelisk、remem），站点只收这一层。`experiments/signalbox/`: Signalbox 题组的无记忆 / mempal 对照，不进 compare 矩阵。
+- `experiments/shared/`: 记忆条件的跨实验封装（`mempal.ts`、`obelisk.ts`、`remem.ts`、`nowledge.ts`、`mem0.ts`；后两者目前没有 Experiment 使用）；agent adapters come from `niceeval/adapter`, not this repo.
 - `docs/benchmarks.md`: benchmark survey and candidate task notes.
 - `niceeval.config.ts`: global attempt timeout and concurrency safety limits; agent, sandbox, judge and experiment-specific concurrency stay with the owning experiment or eval.
 - Report publishing: `.niceeval/` 原样提交，是站点唯一数据源。`vercel.json` 的 buildCommand 指向 `scripts/vercel-build.sh`，**不是裸的 `niceeval view`**——脚本做两件不能省的事：① 跳过仓库 install（评测依赖很重且与报告无关），改在 `/tmp` 安装**固定版本**的 `niceeval` + `effect` + `astro` + react，再把 node_modules 符号链接回仓库根；脚本里的版本必须与 `package.json` 一致（不再用 `niceeval@latest`，否则构建不可复现）；② 用 `astro build --config website/astro.config.mjs` 构建 `website/`：站点在构建期通过 `niceeval/inspection/host` 的 `withInspectionQuery` 读取项目 Record 的 `overview.get`，页面按 `compare/` 前缀筛选可比组，产物 `site/` 只含静态 HTML/CSS。坑：Vercel 的 build cache 会把上次部署的 node_modules 恢复到仓库根，而 `ln -sfn` 对已存在的目录会把链接建进目录内部而不是替换它——脚本必须先 `rm -rf`，改这段时别把它删了。发布机制：`vercel.json` 已设 `git.deploymentEnabled: false`，平时 push 到长期分支不触发部署；**禁止本地 `vercel deploy` 当生产路径**。发布 = 打 `vX.Y.Z` tag 并 push tag，`.github/workflows/deploy-report.yml` 在 tag push 时用 Vercel CLI（`vercel pull` → `vercel deploy --prod --archive=tgz`）把**该 tag 的仓库内容**（含 `.niceeval/`）交给 Vercel 云端跑 `scripts/vercel-build.sh` 再挂生产域。不用 Actions 侧 `--prebuilt`（site/ 含 attempt+artifact 过大，上传易中断）。依赖仓库 secrets `VERCEL_TOKEN` / `VERCEL_ORG_ID` / `VERCEL_PROJECT_ID`。
-- **Record 与 NiceEval 版本（2026-12 升级到 `0.23.1-canary.183` 时的状态）**：仓库 `.niceeval/record.sqlite` 是旧存储格式（`niceeval.project-database/0.15`），`0.23.1-canary.183` 的公开 CLI 与 Inspection host 都拒绝读取（`record-schema-unsupported`），已实测的已发布版本（0.16.3-canary.99、0.17.1、0.18.0、0.19.x、0.20.x、0.21.x、0.22.x、0.23.0 与多个 0.23.1 canary）均无一能读。按 NiceEval 契约它不自动迁移，已原样保留。在用新版重跑（经用户批准，见上文成本纪律）或明确归档/移除旧 Record 之前，`website/` 无法对真实数据构建，Vercel 构建会失败；这是已知状态，不是构建脚本的问题。
+- **Record 与 NiceEval 版本**：仓库 `.niceeval/record.sqlite` 是 niceeval 0.14 写出的旧格式（`niceeval.project-database/0.15`），当前依赖 `0.24.2` 不能读取，也不迁移，已原样保留。只有 `niceeval@0.14.0` 至 `0.14.3` 已确认能完整读出（读法见 README「历史结果」）。先执行一次 `niceeval run upgrade`，新结果写进 `.niceeval/record-4.sqlite`；建库前 `exp --dry` 与正式运行都会拒绝执行，`exp --dry=check` 不受影响。`website/` 与 Vercel 构建在新库有结果之前会失败；旧报告的处置（归档、用新版重跑）需用户决定。
 - `.niceeval/record.sqlite` 使用 Git LFS 存储；tag 发布工作流必须以 `lfs: true` 检出，确保交给 Vercel 的归档包含真实数据库而不是 LFS pointer。
 
 ## Adding Evals
@@ -115,7 +115,7 @@ Additional source assertions are fine when they are part of the task's functiona
 
 ## 记录问题与 Know-How 的规范
 
-调试基础设施问题（sandbox 报错、agent 安装失败、eval 超时等）时，先判断 owner。MemoryBench 自己的根因和修法写进最近的仓库文档、源码注释或本节索引；NiceEval-owned 问题先由公开 Issue 跟进，调查后形成的根因、裁决和可复用 know-how 才进入 NiceEval memory。个人目录里的 memory 不能作为仓库唯一事实源。
+调试基础设施问题（sandbox 报错、agent 安装失败、eval 超时等）时，先判断 owner。MemoryBench 自己的根因和修法写进最近的仓库文档、源码注释或本节索引；NiceEval-owned 问题先由公开 Issue 跟进。
 
 ### 记什么
 
@@ -129,7 +129,6 @@ Additional source assertions are fine when they are part of the task's functiona
 
 - 工作方式和协作约定写本文件。
 - 评估设计、实验约束和报告口径写进最近的 README / `docs/` 或拥有它的源码注释，并随 Git 提交。
-- NiceEval 自身的根因、裁决和 know-how 由 NiceEval 仓库的 memory 维护；下游不直接改写上游 memory，也不用个人 `~/.claude` 目录替代仓库记录。
 
 ### 什么时候记
 
@@ -146,7 +145,7 @@ Additional source assertions are fine when they are part of the task's functiona
 
 配套两件事:① 评审模型不要和被测 agent 同一个(自评);② 代理的可用模型清单是会变的运行时事实,
 `judge precheck failed` 先分清 404(模型下架 → 一条 curl 探活换名字)和 timed out(代理并发占满),
-两者报错都指向 baseUrl,极易误诊。见 memory: x1api-gpt-5.4-mini-unavailable、proxy-account-concurrency-cap。
+两者报错都指向 baseUrl,极易误诊。
 
 ### 记忆条件的 Plugin 默认允许结果沿用
 
@@ -210,6 +209,6 @@ The benchmark claim is comparative: same task, same model, different memory cond
 
 Read `node_modules/niceeval/INDEX.md` before writing any NiceEval config, eval, experiment or adapter.
 That index and its bundled Chinese pages are authoritative for this installed version; do not fetch another version from the website or GitHub.
-Read results only with `pnpm --silent exec niceeval show` (add `--json` for scripts and agents, then follow the returned `links`) and `pnpm --silent exec niceeval view`; do not read files under `.niceeval/`.
+Read results only with `pnpm exec niceeval show` (add `--json` for scripts and agents, then follow the returned `links`) and `pnpm exec niceeval view`; do not read files under `.niceeval/`.
 If those public commands cannot expose the evidence you need, report the product gap; do not read implementation source to bypass it.
 <!-- END:niceeval-agent-rules -->

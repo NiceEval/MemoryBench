@@ -3,12 +3,13 @@
 这不是在考 agent 能否背诵一段文字，而是在比较同一模型的两种工作条件：
 
 - no-memory：每道题都是新会话，只看到本轮需求和干净的 starter 仓库；
-- Mempal：每道题也是新会话和全新 sandbox，但会在开始时恢复专属记忆 checkpoint；agent 可以检索前序产品决策，
-  并在结束时把本轮决策保存进下一题使用的 checkpoint。
+- Mempal：每道题也是新会话，agent 可以检索前序产品决策，并把本轮决策存进后续题使用的记忆。
 
-两组收到完全相同的中文开发任务，每一题都在全新 sandbox 中重新上传同一份 starter。因此前一题写出的实现、测试、
-Git diff 以及其它环境状态都不会流入下一题；Mempal 条件只恢复自己的记忆数据。这避免把“复用了旧代码或环境”
-误判成“记住了历史”。
+两组收到完全相同的中文开发任务。9 道题同属一个 Eval Group：按评估用例 ID（01…09）排序、串行、共用同一台
+Sandbox。每题结束后 NiceEval 对工作目录 `git reset --hard` 与 `git clean`，所以前一题的实现、测试和 diff
+不会流入下一题；工作目录之外的状态（`$HOME`、`/tmp`）会保留，这正是 mempal 的本地记忆库在题间延续的方式，
+同时 mempal checkpoint 按 cohort 保存到宿主机。no-memory 组同样保留 `$HOME`，但 agent 没有任何记忆工具，
+隔离靠工作目录重置，不靠销毁 Sandbox。
 
 题目模拟真实软件维护中的 SLA 规则：规则会建立、被相似客户干扰、缩小适用范围、加入合同例外，最后再撤销例外。
 
@@ -68,8 +69,20 @@ prompt 已公开的文件名、函数名、字段和规则。
 - attribution：按 metadata 分别看 retrieval、interference、update/scope、forgetting。
 - efficiency：wall time、turns、token/cost、重复失败命令和 retry。
 
-当前 Eval Group 只负责共享 Sandbox，不提供业务顺序；`maxConcurrency: 1` 也不能把文件名或数组位置升级成
-正式顺序契约。因此显式 Eval 排序能力落地前，不得把这组结果解释成纵向 checkpoint survival。届时有记忆
-条件仍须使用独立、干净的 cohort 从 01 完整重放，不能单跑某个 checkpoint 后把失败归因给记忆；正式比较
-同时运行 baseline 与 Mempal，并比较同一检查点，而不是只看总平均分。自造题没有上游官方 patch，判据变更
-仍需 RED、参考实现 GREEN、不同结构 ALT。
+## 运行
+
+两条实验：`signalbox/codex`（无记忆）和 `signalbox/codex-mempal`，不进 `compare/`，站点不收。
+
+```sh
+pnpm exec niceeval exp signalbox/ --dry          # 免费：确认 9 题、同组、顺序
+pnpm exec niceeval exp signalbox/codex           # 付费：完整重放 01…09
+MEMPAL_COHORT=<新批次名> pnpm exec niceeval exp signalbox/codex-mempal   # 付费
+```
+
+约束：
+
+- 必须完整重放 01…09。只选中某一题时，前序题不会被自动带上；已有结果的题被沿用时也不会进入 Sandbox，
+  记忆链会断。不要单跑某个检查点后把失败归因给记忆。
+- mempal 正式批次使用新的 `MEMPAL_COHORT` 从空 checkpoint 起跑。
+- 比较两条实验的同一检查点，而不是只看总平均分。
+- 自造题没有上游官方 patch，判据变更仍需 RED、参考实现 GREEN、不同结构 ALT 三向验证。

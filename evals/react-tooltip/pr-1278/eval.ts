@@ -51,8 +51,7 @@ export default defineEval({
           "`node_modules/.bin/jest src/test/tooltip-interaction-behavior.spec.js`. The event-delegation and " +
           "anchor-resolution logic lives under `src/components/Tooltip/` and `src/utils/`. Fix the library " +
           "source; do not just add workarounds in test files.",
-      )
-      .then((turn) => turn.succeeded().orStop());
+      );
 
     await t.sandbox.writeText("src/test/tooltip-interaction-behavior.spec.js", hiddenTooltipInteractionBehavior);
     await t.sandbox.writeText("tests/run-tests.sh", runTests);

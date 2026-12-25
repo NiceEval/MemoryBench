@@ -42,8 +42,7 @@ export default defineEval({
           "`corepack enable && yarn install --immutable`. Run tests with Jest, e.g. " +
           "`node_modules/.bin/jest src/test/date_utils_test.test.ts` to scope to the date-parsing tests. " +
           "Fix the library source; do not just add workarounds in test files.",
-      )
-      .then((turn) => turn.succeeded().orStop());
+      );
 
     await t.sandbox.writeText("src/test/date_utils_test.test.ts", hiddenDateUtilsTest);
     await t.sandbox.writeText("tests/run-tests.sh", runTests);

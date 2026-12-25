@@ -43,8 +43,7 @@ export default defineEval({
           "Environment notes: dependencies are already installed (via `npm install -g pnpm@10.34.5 && " +
           "CYPRESS_INSTALL_BINARY=0 pnpm install --no-frozen-lockfile --ignore-scripts`). Run tests with " +
           "`node_modules/.bin/jest --config ./scripts/jest/jest.config.js src/__tests__/useForm/subscribe.test.tsx`.",
-      )
-      .then((turn) => turn.succeeded().orStop());
+      );
 
     // 真实仓库路径:覆盖掉 agent 可能留下的任何版本,判分对齐上游隐藏测试。
     await t.sandbox.writeText("src/__tests__/useForm/subscribe.test.tsx", hiddenSubscribe);
