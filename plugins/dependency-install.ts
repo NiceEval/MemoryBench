@@ -1,9 +1,11 @@
-import type { SandboxCommand } from "niceeval/sandbox";
+import type { SandboxAction, SandboxCommand } from "niceeval/sandbox";
 
-export interface DependencyInstallOptions {
+export type DependencyInstallStep = SandboxAction | SandboxCommand;
+
+export interface DependencyInstallOptions<Step extends DependencyInstallStep = DependencyInstallStep> {
   readonly name: string;
   readonly revision: string;
-  readonly commands: readonly [SandboxCommand, ...SandboxCommand[]];
+  readonly commands: readonly [Step, ...Step[]];
 }
 
 /**
@@ -12,7 +14,11 @@ export interface DependencyInstallOptions {
  * 保留传入 action 的原始表示，避免把声明式 shell action 包进 callback 后变成 cache barrier。
  * `name` / `revision` 仍作为调用点的显式审阅信息；action 内容本身由 NiceEval 自动 fingerprint。
  */
-export function dependencyInstall({ name, revision, commands }: DependencyInstallOptions): SandboxCommand {
+export function dependencyInstall<Step extends DependencyInstallStep>({
+  name,
+  revision,
+  commands,
+}: DependencyInstallOptions<Step>): Step {
   if (!/^[a-z0-9][a-z0-9._-]*$/.test(name)) {
     throw new TypeError("dependency install name must be a stable lowercase identifier");
   }

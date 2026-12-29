@@ -44,10 +44,7 @@ export default defineEval({
           "bug — the default infinite/looping mode already computes its own (wrap-aware) edge window correctly; " +
           "the two modes are not expected to produce identical counts, since their windowing rules genuinely " +
           "differ, but finite mode's counts/positions should be internally correct for a non-wrapping window, " +
-          "which right now they are not.\n\n" +
-          "Environment notes: dependencies are already installed (Node, npm). You can scope the existing Vitest " +
-          "suite to whatever file you're iterating on with `npx vitest run <path-to-file>`. Fix the library " +
-          "source; do not just add workarounds in test files.",
+          "which right now they are not.",
       );
 
     await t.sandbox.writeText("test/unit/plugins/Thumbnails.spec.ts", hiddenThumbnails);

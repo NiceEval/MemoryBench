@@ -6,6 +6,7 @@ import type {
   SandboxCommand,
   SandboxCommandTarget,
 } from "niceeval/sandbox";
+import { CARGO_HOME, RUSTUP_HOME, rustToolchainSetup } from "../../plugins/rust-toolchain.ts";
 
 /**
  * remem 记忆条件:https://github.com/majiayu000/remem —— 单二进制、本地 SQLite，
@@ -37,7 +38,7 @@ import type {
 export const REMEM_VERSION = "0.6.47";
 
 /** 安装配方版本，与 remem 版本正交：安装步骤变了就加一档（进入 Before Cache fingerprint）。 */
-export const REMEM_SETUP_REVISION = "r8";
+export const REMEM_SETUP_REVISION = "r9";
 
 const REMEM_TEARDOWN_DRAIN_TIMEOUT_MS = 25_000;
 const REMEM_SETUP_RECOVERY_TIMEOUT_MS = 5 * 60_000;
@@ -80,16 +81,15 @@ function assertMemoryModel(memoryModel: string): void {
 }
 
 /**
- * 声明式安装层由 Before Cache 自动构建、发现和复用；只有后面的 extraction drain
- * 因为依赖运行期队列状态而继续保留 callback。
+ * 编译并安装 remem 二进制（依赖前序公共 Rust 工具链层），与 rustup 分层缓存。
  */
-export function rememPrepare(): SandboxAction {
+export function rememInstall(): SandboxAction {
   return shell({
     id: "memorybench.remem.install",
     command: [
       "set -eu",
-      'export PATH="/usr/local/bin:$HOME/.cargo/bin:$PATH"',
-      'command -v cargo >/dev/null 2>&1 || { curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal; }',
+      `export RUSTUP_HOME=${RUSTUP_HOME} CARGO_HOME=${CARGO_HOME}`,
+      `export PATH="/usr/local/bin:${CARGO_HOME}/bin:$HOME/.cargo/bin:$PATH"`,
       `${REMEM_BIN} --version 2>/dev/null | grep -F -- ${JSON.stringify(REMEM_VERSION)} >/dev/null || cargo install remem-ai --version ${JSON.stringify(REMEM_VERSION)} --bin remem --no-default-features --locked --root /usr/local`,
       `${REMEM_BIN} --version | grep -F -- ${JSON.stringify(REMEM_VERSION)} >/dev/null`,
     ].join("\n"),
@@ -97,6 +97,14 @@ export function rememPrepare(): SandboxAction {
     changeFrequency: changeFrequency.rare,
     cache: { fingerprint: `${REMEM_VERSION}-${REMEM_SETUP_REVISION}` },
   });
+}
+
+/**
+ * 声明式安装层拆分为两步（公共 Rust 工具链 → 编译安装 remem），由 Before Cache 自动构建、
+ * 发现并跨实验复用；只有后面的 extraction drain 因为依赖运行期队列状态而继续保留 callback。
+ */
+export function rememPrepare(): readonly [SandboxAction, SandboxAction] {
+  return [rustToolchainSetup(), rememInstall()] as const;
 }
 
 const INSTALL_REMEM_CODEX_WRAPPER = [

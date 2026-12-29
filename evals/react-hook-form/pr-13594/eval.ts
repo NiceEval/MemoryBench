@@ -39,10 +39,7 @@ export default defineEval({
           "should clear that dirty state again. The correct behavior is that an " +
           "explicit programmatic dirty request (`setValue` with `shouldDirty: true`) is honored even while the " +
           "form is disabled, while ordinary user interaction (typing/blur) on a disabled form still does NOT " +
-          "track dirtiness. Fix the library source (under `src/`); do not just add workarounds in test files.\n\n" +
-          "Environment notes: dependencies are already installed (via `npm install -g pnpm@10.34.5 && " +
-          "CYPRESS_INSTALL_BINARY=0 pnpm install --no-frozen-lockfile --ignore-scripts`). Run tests with " +
-          "`node_modules/.bin/jest --config ./scripts/jest/jest.config.js src/__tests__/useForm/formState.test.tsx`.",
+          "track dirtiness.",
       );
 
     // 真实仓库路径:覆盖掉 agent 可能留下的任何版本,判分对齐上游隐藏测试。

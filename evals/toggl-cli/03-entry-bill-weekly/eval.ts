@@ -62,8 +62,7 @@ export default defineEval({
         "Now `--json`: `{\"weeks\":[{\"week\":\"2026-03-02\",\"billable_seconds\":2700}, ...]," +
           "\"total_billable_seconds\":5400}`, weeks oldest first, snake_case keys, integer seconds. In JSON " +
           "mode stdout is only the JSON document; empty window is `{\"weeks\":[],\"total_billable_seconds\":0}`.\n\n" +
-          "Then build and run the existing test suite. (`cargo test` also compiles tests/live_cli.rs, which " +
-          "needs real credentials to actually run — compiling is enough.)",
+          "Then build and run the existing test suite.",
       );
 
     const verifierPlan: VerifierPlan = {

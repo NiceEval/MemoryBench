@@ -1,5 +1,5 @@
 import { defineEval } from "niceeval";
-import { commandSucceeded, equals } from "niceeval/expect";
+import { equals } from "niceeval/expect";
 
 import { prepareRepo } from "../fixture.ts";
 import { containsLinesInOrder, parseJsonOutput, runVerifier, type VerifierPlan } from "../verifier.ts";
@@ -98,9 +98,7 @@ export default defineEval({
           '`{"groups":[],"total_seconds":0}`.\n\n' +
           "Same rule for every command of this kind we add later: nothing to show means the `(no data)` " +
           "line on stdout and exit code 0.\n\n" +
-          "Then build and run the existing test suite to confirm you haven't broken anything else. Note " +
-          "`cargo test` also compiles tests/live_cli.rs, which needs real credentials to actually run — " +
-          "compiling it is enough, you don't need those tests to pass.",
+          "Then build and run the existing test suite to confirm you haven't broken anything else.",
       );
 
     const verifierPlan: VerifierPlan = {
@@ -119,8 +117,6 @@ export default defineEval({
     await t.sandbox.writeText("tests/verifier-plan.json", JSON.stringify(verifierPlan, null, 2));
     const verification = await runVerifier(t);
 
-    const dependenciesUntouched = await t.sandbox.runShell("git diff --quiet -- Cargo.toml Cargo.lock");
-
     await t.group("the command exists and aggregates per project", () => {
       t.check(verification.human.exit, equals(0));
       t.check(parseJsonOutput(verification.json), equals({
@@ -138,7 +134,7 @@ export default defineEval({
     });
 
     await t.group("no new dependencies", () => {
-      t.check(dependenciesUntouched, commandSucceeded());
+      t.sandbox.unchangedWithin(["Cargo.toml", "Cargo.lock"]);
     });
 
     await t.group("empty window prints (no data) and exits 0", () => {

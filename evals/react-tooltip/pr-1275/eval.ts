@@ -35,19 +35,10 @@ export default defineEval({
       .send(
         "Your working directory is a checkout of the real react-tooltip repository at the commit where the bug " +
           "below reproduces. Find and fix the bug in the library source.\n\n" +
-          "Bug: with the click trigger enabled (`openOnClick`), clicking an anchor element is supposed to open " +
-          "its tooltip. The library implements this by listening for click events at the document level. " +
-          "Because that delegated listener runs during the event's bubbling phase, if the anchor's own click " +
-          "handler calls `event.stopPropagation()`, the click never bubbles up to the document, the library's " +
-          "delegated listener never runs, and the tooltip fails to open. The correct behavior is that clicking " +
-          "the anchor opens its tooltip even when the anchor stops propagation of the click event. Fix how/when " +
-          "the library registers its delegated click handling so that a propagation-stopping anchor still opens " +
-          "the tooltip. Fix the library source (under `src/`); do not just add workarounds in test files.\n\n" +
-          "Environment notes: no root access is needed. Dependencies are already installed via `npm install -g " +
-          "yarn@1.22.22 && yarn install --ignore-scripts --ignore-engines`. Run tests with Jest, e.g. " +
-          "`node_modules/.bin/jest src/test/tooltip-interaction-behavior.spec.js`. The event-delegation logic " +
-          "lives under `src/components/Tooltip/`. Fix the library source; do not just add workarounds in test " +
-          "files.",
+          "Bug: when `openOnClick` is enabled, clicking an anchor element whose own `onClick` handler calls " +
+          "`event.stopPropagation()` fails to open the tooltip. Expected behavior: clicking an anchor with " +
+          "`openOnClick` enabled should still open its tooltip even when the anchor stops propagation of the " +
+          "click event.",
       );
 
     await t.sandbox.writeText("src/test/tooltip-interaction-behavior.spec.js", hiddenTooltipInteractionBehavior);

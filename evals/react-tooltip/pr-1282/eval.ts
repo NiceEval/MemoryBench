@@ -34,24 +34,14 @@ export default defineEval({
       .send(
         "Your working directory is a checkout of the real react-tooltip repository at the commit where the bugs " +
           "below reproduce. Find and fix the bugs in the library source.\n\n" +
-          "Bug 1 (touch devices): react-tooltip supports a `touch` open behavior alongside mouse/focus hover, but " +
-          "on touch-only devices tapping an anchor never opens the tooltip at all when the tooltip is configured " +
-          "to open on hover-style events (mouseenter/mouseover/focus). The component sets up its global, " +
-          "delegated event listeners once per anchor-selector configuration, and this setup path only attaches " +
-          "handlers for the mouse/focus events it's configured to open on — there is no corresponding `touchstart` " +
-          "handler wired into that same delegated listener setup, so a tap produces no `mouseenter`/`mouseover`/" +
-          "`focus` and the tooltip never shows.\n\n" +
-          "Bug 2 (reappearing after scroll/resize close): a tooltip can be configured to close automatically when " +
-          "the page scrolls or the window resizes. If the user opens the tooltip (which schedules the tooltip to " +
-          "show after a configurable show-delay) and a scroll or resize event fires while that show is still " +
-          "pending — i.e. before the delayed show has actually applied — the scroll/resize handler hides the " +
-          "tooltip, but the previously scheduled show is not cancelled. That pending show still fires afterward " +
-          "and makes the tooltip reappear even though the user's scroll/resize should have kept it closed. " +
-          "Expected: once scroll or resize closes a tooltip, no show that was already in flight before that " +
-          "close should be allowed to reopen it after the fact.\n\n" +
-          "Environment notes: dependencies are already installed (Node, yarn classic v1). You can scope the " +
-          "existing Jest suite to whatever file you're iterating on with `npx jest <path-to-file>`. Fix the " +
-          "library source; do not just add workarounds in test files.",
+          "Bug 1 (touch devices): on touch-only devices, tapping an anchor (`touchstart`) fails to open a " +
+          "hover-triggered tooltip — and after a tooltip is closed by a global close event such as `scroll`, " +
+          "tapping the anchor again must cleanly reopen it without getting stuck in a closing state.\n\n" +
+          "Bug 2 (reappearing after scroll/resize close): when a tooltip is configured with `globalCloseEvents` " +
+          "for `scroll` or `resize` and a show is currently pending (e.g. due to a show delay), firing scroll " +
+          "or resize closes the tooltip, yet the already-pending show can still complete afterward and cause " +
+          "the tooltip to reappear. Expected: once scroll or resize closes a tooltip, any in-flight show must " +
+          "not reopen it.",
       );
 
     await t.sandbox.writeText("src/test/tooltip-anchor-selection.spec.js", hiddenTooltipAnchorSelection);

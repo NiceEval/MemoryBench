@@ -10,7 +10,13 @@ import pr6206 from "./pr-6206/eval.ts";
 
 const enableCorepack = shell({
   id: "react-datepicker.enable-corepack",
-  command: "corepack enable",
+  command: [
+    "set -eu",
+    // 官方 Node 基底预装了 Classic Yarn 1.22.22 软链；仅在启用 Corepack（Yarn Berry）前移除同名软链，
+    // 不影响 react-tooltip 直接复用基底里的 Yarn Classic。
+    "rm -f /usr/local/bin/yarn /usr/local/bin/yarnpkg",
+    "corepack enable",
+  ].join("\n"),
   changeFrequency: changeFrequency.rare,
 });
 

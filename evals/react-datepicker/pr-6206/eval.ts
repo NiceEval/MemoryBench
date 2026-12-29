@@ -38,11 +38,7 @@ export default defineEval({
           "in the target timezone. In short, calendar day-highlighting, the input's formatted display value, " +
           "and multi-date-selection highlighting must all consistently interpret `selected` / `startDate` / " +
           "`endDate` / `selectedDates` (and the values handed to `onChange`) in terms of the configured " +
-          "`timeZone`, not the browser's local timezone. Fix the library source (under `src/`); do not just " +
-          "add workarounds in test files.\n\n" +
-          "Environment notes: this is a Node/TypeScript project managed with Yarn (Berry) via Corepack; " +
-          "dependencies are already installed (re-run `corepack enable && yarn install --immutable` if you " +
-          "ever need to). Tests use Jest — run a single file with `node_modules/.bin/jest <path>`.",
+          "`timeZone`, not the browser's local timezone.",
       );
 
     await t.sandbox.writeText("src/test/timezone_test.test.tsx", hiddenTimezoneTest);

@@ -10,7 +10,13 @@ import pr1282 from "./pr-1282/eval.ts";
 const YARN_VERSION = "1.22.22";
 const installYarn = shell({
   id: "react-tooltip.install-yarn",
-  command: `npm install -g --prefix /usr/local yarn@${YARN_VERSION}`,
+  command: [
+    "set -eu",
+    `if [ "$(yarn --version 2>/dev/null || true)" != "${YARN_VERSION}" ]; then`,
+    `  npm install -g --prefix /usr/local yarn@${YARN_VERSION}`,
+    "fi",
+    `test "$(yarn --version)" = "${YARN_VERSION}"`,
+  ].join("\n"),
   changeFrequency: changeFrequency.rare,
 });
 

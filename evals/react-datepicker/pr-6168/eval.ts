@@ -40,13 +40,7 @@ export default defineEval({
           "under React corrupts the widget. Browsers support an opt-out for this on a per-element basis; the " +
           "calendar dialog element should use it so Safari (and other browsers with similar auto-translate " +
           "features) leaves the calendar's DOM alone entirely.\n\n" +
-          "Fix the library source so the rendered calendar dialog element opts out of browser auto-translation. " +
-          "Do not just add a workaround in a test file -- change the actual component that renders the calendar " +
-          "dialog.\n\n" +
-          "Environment notes: package manager is Yarn (Berry, via corepack) -- already installed and " +
-          "`yarn install --immutable` already run for you. Existing tests can be run as a regression check with " +
-          "`NODE_ENV=test yarn test` (or `NODE_ENV=test node_modules/.bin/jest` to run the whole suite directly). " +
-          "This is a TypeScript + React codebase; the calendar dialog markup lives under `src/`.",
+          "Fix the library source so the rendered calendar dialog element opts out of browser auto-translation.",
       );
 
     await t.sandbox.writeText("src/test/calendar_container.test.tsx", hiddenCalendarContainer);

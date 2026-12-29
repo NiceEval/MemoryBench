@@ -4,9 +4,10 @@ import { dockerSandbox } from "niceeval/sandbox";
 import {
   rememCodexConfig,
   rememFlags,
-  rememPrepare,
+  rememInstall,
 } from "../shared/remem.ts";
 import { CODEX_BASE_IMAGE, memorybenchBaseSetup } from "../shared/sandbox-base.ts";
+import { rustToolchainSetup } from "../../plugins/rust-toolchain.ts";
 
 const MODEL = "gpt-5.6-luna";
 // Remem 没有跨物理容器 checkpoint。最大 Group 有 8 个 member，每条最多 30 分钟；
@@ -28,13 +29,13 @@ export default defineExperiment({
   // raw_messages 从 63 回到 14。5 小时覆盖 8 × 30 分钟的最长 Group 和收尾余量。
   sandbox: dockerSandbox({ source: { type: "image", image: CODEX_BASE_IMAGE }, lifetimeMs: STATEFUL_GROUP_LIFETIME_MS, pathPrepend: ["/usr/local/bin"] })
     .before(memorybenchBaseSetup("codex"))
-    .before(rememPrepare()),
+    .before(rustToolchainSetup())
+    .before(rememInstall()),
   // 复用:remem 安装层由 Before Cache 管理。Agent before 的 `remem install --target codex` 在残留 $HOME
   // 上幂等重放(2026-08-04 手工验证过两遍:key/db 显示 existing、mcp_servers.remem 不重复写)。
   earlyExit: false,
-  // Group 内沿实际执行历史积累本地状态；不同仓库家族使用独立 Sandbox 并行推进。
+  // Group 内沿实际执行历史积累本地状态；单实验内串行推进各 Eval Group，全局多实验上限为 10。
   // 当前 Eval Group 不把数组位置解释成业务顺序。
-  // One long-lived Sandbox pays the Rust install once for all 36 Attempts.
   maxConcurrency: 1,
   // 与 codex baseline/mempal/nowledge 对齐;toggl-cli 链式题需要 30 分钟的 agent deadline,
   // 实验上限保持一致不截断它的单题超时。

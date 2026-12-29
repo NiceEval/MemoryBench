@@ -35,35 +35,22 @@ export default defineEval({
       .send(
         "Your working directory is a checkout of the real react-tooltip repository at the commit where the bugs " +
           "below reproduce. Find and fix the bugs in the library source.\n\n" +
-          "Bug 1 (anchor detection during hover/focus transitions): react-tooltip supports several anchor " +
-          "elements that share the same tooltip id, where the tooltip's position and content follow whichever " +
-          "anchor the pointer/focus is currently on. Internally the component tracks one anchor as the current " +
-          "'active' anchor, and it uses global, delegated `mouseout`/`focusout` listeners to decide when to hide " +
-          "the tooltip or switch it to a different anchor. That decision only looks at whether the event's own " +
-          "target is inside whichever anchor happens to be marked active right now, and only checks whether that " +
-          "same 'active' anchor contains the event's related target when deciding whether the pointer moved " +
-          "somewhere that should still count as staying put. This is unreliable while the pointer is transitioning " +
-          "between two different but related anchor elements bound to the same tooltip id (for example, quickly " +
-          "moving from one anchor to a sibling anchor and back, or moving between anchors before a pending delayed " +
-          "show has applied) — the anchor that the mouseout/focusout event actually happened on can be a different, " +
-          "still-valid anchor for the same tooltip that just hasn't become the 'active' one yet, and the current " +
-          "logic doesn't account for that. The practical symptom is that the tooltip's displayed content can fail " +
-          "to switch to the anchor the pointer is actually over, or the tooltip can be hidden/kept from appearing " +
-          "even though the pointer is still within a valid anchor for it.\n\n" +
-          "Bug 2 (delayShow relies on stale state): when a tooltip is configured with a show delay (the " +
-          "`data-tooltip-delay-show` attribute, i.e. the `delayShow` prop), showing it goes through a delayed-show " +
-          "code path: it starts a timer for `delayShow` milliseconds and, once that timer fires (or immediately, " +
-          "if the tooltip happens to already be visible when the show is requested), triggers the actual show. " +
-          "The check for 'is the tooltip already visible right now, so the delay can be skipped' reads a value " +
-          "that was captured when this delayed-show function was (re)created, not the value at the moment the " +
-          "function actually runs — so if the tooltip's visibility changes in between, that check can act on " +
-          "stale information. Combined with bug 1, this makes show/hide behavior around a configured delayShow " +
-          "unreliable: for example, moving between two anchors that share a tooltip id and then away from both " +
-          "before the delay elapses can still leave the tooltip visible, or leave it showing the wrong anchor's " +
-          "content, even though by the time the delay fires the pointer isn't hovering anything anymore.\n\n" +
-          "Environment notes: dependencies are already installed (Node, yarn classic v1). You can scope the " +
-          "existing Jest suite to whatever file you're iterating on with `npx jest <path-to-file>`. Fix the " +
-          "library source; do not just add workarounds in test files.",
+          "Bug: when multiple anchor elements share the same `data-tooltip-id` and a show delay (`delayShow` / " +
+          "`data-tooltip-delay-show`) is configured, transitioning pointer/focus between those anchors behaves " +
+          "unreliably:\n\n" +
+          "1. Moving quickly from Anchor A to Anchor B before `delayShow` elapses and then moving away from " +
+          "Anchor B before the delay fires can still leave the tooltip visible/stuck instead of keeping it " +
+          "hidden.\n\n" +
+          "2. Moving from Anchor A to Anchor B before the initial `delayShow` fires — or while the tooltip is " +
+          "already visible on Anchor A (including when a closing opacity transition completes before the " +
+          "deferred delay expires) — can fail to switch the displayed tooltip content (`data-tooltip-content` / " +
+          "`activeAnchor`) cleanly to Anchor B once the delay completes, or switch prematurely during the " +
+          "delay.\n\n" +
+          "Expected behavior: with multiple anchors sharing one tooltip id and `delayShow` set, (a) during the " +
+          "delay period an already-visible tooltip keeps showing Anchor A and switches to Anchor B after " +
+          "`delayShow` completes (even if a closing transition finishes mid-delay), (b) quickly moving A → B " +
+          "before the initial delay fires shows Anchor B's content after the delay, and (c) moving A → B → away " +
+          "before the delay fires cancels the pending show so the tooltip does not appear.",
       );
 
     await t.sandbox.writeText("src/test/tooltip-close-and-delay-behavior.spec.js", hiddenTooltipCloseAndDelayBehavior);

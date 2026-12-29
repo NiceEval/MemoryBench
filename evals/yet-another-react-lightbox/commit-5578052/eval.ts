@@ -41,19 +41,14 @@ export default defineEval({
       .send(
         "Your working directory is a checkout of the real yet-another-react-lightbox repository at the commit " +
           "where the bug below reproduces. Find and fix the bug in the library source.\n\n" +
-          "Bug: this library's root component figures out whether the page/container it is rendered into uses " +
-          "right-to-left (RTL) text direction, and uses that to decide things like which arrow key means " +
-          "'next slide'. It detects the direction by reading the computed CSS `direction` of its own root " +
-          "element (via `getComputedStyle`), and that is how it must keep detecting it. The problem: when the " +
-          "direction changes while the lightbox stays mounted — for example the application re-renders the still-mounted " +
-          "lightbox with a different `dir` on its container, switching it from `ltr` to `rtl` — the lightbox " +
-          "does not notice. It keeps behaving as if the direction were still whatever it detected at mount " +
-          "time (e.g. arrow keys keep working in the old direction's sense) instead of picking up the new, " +
-          "current direction. The direction must stay correct in both directions of change (ltr→rtl and " +
-          "rtl→ltr), for as long as the component remains mounted.\n\n" +
-          "Environment notes: dependencies are already installed (Node, npm). You can scope the existing Vitest " +
-          "suite to whatever file you're iterating on with `npx vitest run <path-to-file>`. Fix the library " +
-          "source; do not just add workarounds in test files.",
+          "Bug: the lightbox determines right-to-left (RTL) text direction from the computed CSS `direction` of " +
+          "its rendered root element (supporting both `dir` attributes and inherited CSS direction) to control " +
+          "behavior such as which arrow key advances to the next slide. However, if the direction changes while " +
+          "the lightbox stays mounted — for example, re-rendering the still-mounted lightbox with `dir` " +
+          "switched from `ltr` to `rtl` or back — the lightbox does not pick up the change and keeps navigating " +
+          "according to the direction it saw at mount time.\n\n" +
+          "Expected behavior: direction changes in both directions (`ltr` → `rtl` and `rtl` → `ltr`) must take " +
+          "effect while the lightbox remains mounted.",
       );
 
     await t.sandbox.writeText("test/unit/RTL.spec.ts", hiddenRTL);

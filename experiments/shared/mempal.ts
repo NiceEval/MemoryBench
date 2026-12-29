@@ -9,6 +9,7 @@ import type {
   SandboxCleanupCommand,
   SandboxCommand,
 } from "niceeval/sandbox";
+import { CARGO_HOME, RUSTUP_HOME, rustToolchainSetup } from "../../plugins/rust-toolchain.ts";
 
 const STATE_DIR = fileURLToPath(new URL("../../.cache/mempal/state/", import.meta.url));
 const STATE_PATHS = [".mempal", ".mempal-notes"];
@@ -20,7 +21,7 @@ export const MEMPAL_VERSION = "0.9.0";
 // 2026-08-30 起 active compare 不再使用下方历史注释所述的派生镜像：安装与模型预热
 // 由 mempalPrepare() 的声明式 Before Cache action 在 NiceEval 官方基底上完成。
 
-export const MEMPAL_SETUP_REVISION = "r6";
+export const MEMPAL_SETUP_REVISION = "r7";
 const MEMPAL_BIN = "/usr/local/bin/mempal";
 
 /** 报告分组与状态 provenance 共用的实验事实。正式比较应显式设置 MEMPAL_COHORT。 */
@@ -61,17 +62,33 @@ function statePathFor(experimentId: string, evalGroupId: string): string {
 }
 
 /**
- * 稳定工具层由 Before Cache 构建和复用，不再要求宿主预构建 memorybench-* 镜像。
- * 安装、模型预热与探针合成一个原子 action，避免发布半成品前缀。
+ * 编译并安装 mempal 二进制（依赖前序公共 Rust 工具链层），单独成层以便与 rustup 及预热分层缓存。
  */
-export function mempalPrepare(tool: "claude" | "codex"): SandboxAction {
+export function mempalInstall(tool: "claude" | "codex"): SandboxAction {
   return shell({
     id: `memorybench.mempal.install.${tool}`,
     command: [
       "set -eux",
-      'export PATH="/usr/local/bin:$HOME/.cargo/bin:$PATH"',
-      'command -v cargo >/dev/null 2>&1 || { curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal; }',
+      `export RUSTUP_HOME=${RUSTUP_HOME} CARGO_HOME=${CARGO_HOME}`,
+      `export PATH="/usr/local/bin:${CARGO_HOME}/bin:$HOME/.cargo/bin:$PATH"`,
       `${MEMPAL_BIN} --version 2>/dev/null | grep -F ${JSON.stringify(MEMPAL_VERSION)} >/dev/null || cargo install mempal --version ${JSON.stringify(MEMPAL_VERSION)} --locked --root /usr/local`,
+      `${MEMPAL_BIN} --version | grep -F ${JSON.stringify(MEMPAL_VERSION)} >/dev/null`,
+    ].join("\n"),
+    user: "node",
+    changeFrequency: changeFrequency.rare,
+    cache: { fingerprint: `${MEMPAL_VERSION}-${MEMPAL_SETUP_REVISION}` },
+  });
+}
+
+/**
+ * mempal 功能预热与探针，单独成层避免改动预热脚本时重编 Rust crate。
+ */
+export function mempalWarmup(tool: "claude" | "codex"): SandboxAction {
+  return shell({
+    id: `memorybench.mempal.warmup.${tool}`,
+    command: [
+      "set -eux",
+      'export PATH="/usr/local/bin:$PATH"',
       'warm_dir="$(mktemp -d)"; trap \'rm -rf "$warm_dir" "$HOME/.mempal"\' EXIT',
       "printf '%s\\n' 'niceeval mempal setup cache warmup' >\"$warm_dir/warmup.md\"",
       `${MEMPAL_BIN} init "$warm_dir"`,
@@ -83,6 +100,14 @@ export function mempalPrepare(tool: "claude" | "codex"): SandboxAction {
     changeFrequency: changeFrequency.rare,
     cache: { fingerprint: `${MEMPAL_VERSION}-${MEMPAL_SETUP_REVISION}` },
   });
+}
+
+/**
+ * 稳定工具层拆分为三步（公共 Rust 工具链 → 编译安装 mempal → 功能预热），
+ * 让 Docker Before Cache 逐层复用并在失败时精确定位阶段。
+ */
+export function mempalPrepare(tool: "claude" | "codex"): readonly [SandboxAction, SandboxAction, SandboxAction] {
+  return [rustToolchainSetup(), mempalInstall(tool), mempalWarmup(tool)] as const;
 }
 
 /** 每台 Group 的物理 Docker Sandbox 建成时恢复一次；同 Group 复用时 Attempt 间直接保留 `$HOME/.mempal`。 */

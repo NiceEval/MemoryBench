@@ -1,42 +1,73 @@
 ---
-import { loadMemoryBenchReport } from "../lib/inspection.ts";
+import {
+  formatDurationMs,
+  loadMemoryBenchReport,
+  resolveExperimentModel,
+  summarizeCompareExperiments,
+  type ExperimentTimingBreakdown,
+  type OverviewMetric,
+} from "../lib/inspection.ts";
 
 const data = await loadMemoryBenchReport(process.cwd());
 const experiments = data.overview.experiments
   .filter(({ experimentId }) => experimentId.startsWith("compare/"))
   .sort((a, b) => metric(b.verdict.passRate) - metric(a.verdict.passRate));
-const totals = data.overview.totals;
-const maxPassRate = Math.max(...experiments.map((item) => metric(item.verdict.passRate)), 0);
+const totals = summarizeCompareExperiments(experiments);
 const maxCost = Math.max(...experiments.map((item) => metric(item.costUSD)), 0.000001);
-const maxDuration = Math.max(...experiments.map((item) => metric(item.durationMs)), 1);
 const conditions = [
-  { id: "compare/codex", name: "Codex", memory: "baseline", model: "gpt-5.6-luna", kind: "No memory", note: "Codex 无记忆基线" },
-  { id: "compare/bub", name: "Bub", memory: "baseline", model: "gpt-5.6-luna", kind: "Agent control", note: "同模型下的 Agent 对照" },
-  { id: "compare/codex-mempal", name: "Codex + Mempal", memory: "mempal", model: "gpt-5.6-luna", kind: "Durable memory", note: "跨 Run 的 host checkpoint" },
-  { id: "compare/codex-obelisk", name: "Codex + Obelisk", memory: "obelisk", model: "gpt-5.6-luna", kind: "Session memory", note: "本地会话索引与检索" },
-  { id: "compare/codex-remem", name: "Codex + Remem", memory: "remem", model: "gpt-5.6-luna", kind: "Local memory", note: "沙箱内累积的本地记忆" },
+  { id: "compare/codex", name: "Codex", memory: "baseline", kind: "No memory", note: "Codex 无记忆基线" },
+  { id: "compare/bub", name: "Bub", memory: "baseline", kind: "Agent control", note: "同模型下的 Agent 对照" },
+  { id: "compare/codex-mempal", name: "Codex + Mempal", memory: "mempal", kind: "Durable memory", note: "跨 Run 的 host checkpoint" },
+  { id: "compare/codex-obelisk", name: "Codex + Obelisk", memory: "obelisk", kind: "Session memory", note: "本地会话索引与检索" },
+  { id: "compare/codex-remem", name: "Codex + Remem", memory: "remem", kind: "Local memory", note: "沙箱内累积的本地记忆" },
 ] as const;
-const rows = conditions.map((condition) => ({
-  ...condition,
-  result: experiments.find(({ experimentId }) => experimentId === condition.id),
-})).sort((a, b) => a.result && b.result
+const rows = conditions.map((condition) => {
+  const result = experiments.find(({ experimentId }) => experimentId === condition.id);
+  const timing = data.compareTiming[condition.id];
+  return {
+    ...condition,
+    result,
+    timing,
+    model: resolveExperimentModel(result),
+  };
+}).sort((a, b) => a.result && b.result
   ? metric(b.result.verdict.passRate) - metric(a.result.verdict.passRate)
   : a.result ? -1 : b.result ? 1 : 0);
 
-function metric(input: { readonly state: string; readonly value: number | null }): number {
+const maxDuration = Math.max(
+  ...rows.map((row) => effectiveDurationMs(row.timing, row.result?.durationMs) ?? 0),
+  1,
+);
+
+function metric(input: OverviewMetric): number {
   return input.state === "available" || input.state === "partial" ? input.value ?? 0 : 0;
 }
-function percent(input: { readonly state: string; readonly value: number | null }): string {
-  return input.state === "available" || input.state === "partial" ? `${(Math.round((input.value ?? 0) * 1000) / 10).toFixed(1).replace(".0", "")}%` : "—";
+function metricOrNull(input: OverviewMetric | undefined): number | null {
+  if (!input) return null;
+  return input.state === "available" || input.state === "partial" ? input.value : null;
 }
-function compact(input: { readonly state: string; readonly value: number | null }, unit = ""): string {
-  if (input.state !== "available" && input.state !== "partial") return "—";
-  return `${new Intl.NumberFormat("en", { maximumFractionDigits: 2, notation: "compact" }).format(input.value ?? 0)}${unit}`;
+function effectiveDurationMs(
+  timing: ExperimentTimingBreakdown | undefined,
+  fallback: OverviewMetric | undefined,
+): number | null {
+  if (timing && timing.agentDurationMs !== null) return timing.agentDurationMs;
+  return metricOrNull(fallback);
 }
-function duration(input: { readonly state: string; readonly value: number | null }): string {
-  if (input.state !== "available" && input.state !== "partial") return "—";
-  const hours = (input.value ?? 0) / 3_600_000;
-  return hours >= 1 ? `${hours.toFixed(1).replace(".0", "")} h` : `${Math.round((input.value ?? 0) / 60_000)} min`;
+function hasTimingSplit(timing: ExperimentTimingBreakdown | undefined): boolean {
+  return Boolean(timing && (timing.agentDurationMs !== null || timing.prepareDurationMs !== null));
+}
+function percent(input: OverviewMetric): string {
+  return (input.state === "available" || input.state === "partial") && input.value !== null
+    ? `${(Math.round(input.value * 1000) / 10).toFixed(1).replace(/\.0$/, "")}%`
+    : "—";
+}
+function compact(input: OverviewMetric, unit = ""): string {
+  if ((input.state !== "available" && input.state !== "partial") || input.value === null) return "—";
+  return `${new Intl.NumberFormat("en", { maximumFractionDigits: 2, notation: "compact" }).format(input.value)}${unit}`;
+}
+function duration(input: OverviewMetric): string {
+  if ((input.state !== "available" && input.state !== "partial") || input.value === null) return "—";
+  return formatDurationMs(input.value);
 }
 function series(memory: string): string {
   return `series-${memory.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
@@ -71,14 +102,14 @@ function series(memory: string): string {
     </section>
 
     <section class="summary" aria-label="汇总结果">
-      <article><span>Pass rate</span><strong>{percent(totals.verdict.passRate)}</strong></article>
+      <article><span>Pass rate</span><strong>{percent(totals.passRate)}</strong></article>
       <article><span>Conditions</span><strong>{conditions.length}</strong></article>
       <article><span>Reporting</span><strong>{experiments.length} / {conditions.length}</strong></article>
-      <article><span>Attempts</span><strong>{totals.denominator.observed}</strong></article>
-      <article><span>Eval results</span><strong class="result-copy"><b>{totals.verdict.tally.passed} passed</b> <i>{totals.verdict.tally.failed} failed</i></strong></article>
+      <article><span>Attempts</span><strong>{totals.observed}</strong></article>
+      <article><span>Eval results</span><strong class="result-copy"><b>{totals.passed} passed</b> <i>{totals.failed} failed</i></strong></article>
       <article><span>Total cost</span><strong>{compact(totals.costUSD, " USD")}</strong></article>
     </section>
-    <p class="section-note">当前封存结果 · 最佳完成率 {Math.round(maxPassRate * 1000) / 10}% · 未运行条件不参与汇总</p>
+    <p class="section-note">当前封存结果（仅 compare/ 实验）· 最佳完成率 {totals.maxPassRate !== null ? `${Math.round(totals.maxPassRate * 1000) / 10}%` : "—"} · 未运行条件不参与汇总</p>
 
     <section class="chart-card" aria-labelledby="pass-rate-title">
       <h2 id="pass-rate-title">Pass rate (%)</h2>
@@ -100,7 +131,8 @@ function series(memory: string): string {
           const item = row.result!;
           const x = 92 + metric(item.costUSD) / maxCost * 858;
           const y = 370 - metric(item.verdict.passRate) * 300;
-          const r = 6 + Math.sqrt(metric(item.durationMs) / maxDuration) * 9;
+          const bubbleDuration = effectiveDurationMs(row.timing, item.durationMs) ?? 0;
+          const r = 6 + Math.sqrt(bubbleDuration / maxDuration) * 9;
           return <g class:list={["point", series(row.memory)]}><circle cx={x} cy={y} r={r}/><text x={x + (index % 2 ? -12 : 12)} y={y - r - 9}>{row.name}</text></g>;
         })}
         <text class="axis-label" x="520" y="430">Cost (USD)</text><text class="axis-label y-axis" x="20" y="220">Pass rate (%)</text>
@@ -110,12 +142,20 @@ function series(memory: string): string {
     <section class="table-card" aria-labelledby="details-title">
       <div class="chart-heading"><h2 id="details-title">Experiment details</h2><span>sealed SQLite Record</span></div>
       <div class="table-wrap"><table>
-        <thead><tr><th>Experiment</th><th>Memory</th><th>Pass rate</th><th>Cost</th><th>Time</th><th>Coverage</th></tr></thead>
+        <thead><tr><th>Experiment</th><th>Memory</th><th>Pass rate</th><th>Cost</th><th>Time (Agent / Prepare)</th><th>Coverage</th></tr></thead>
         <tbody>{rows.map((row) => <tr class:list={{ pending: !row.result }}>
-          <td><strong>{row.name}</strong><small>{row.id}</small></td>
+          <td><strong>{row.name}</strong><small>{row.id} · {row.model}</small></td>
           <td><span class="condition"><i class={series(row.memory)}></i>{row.memory}</span></td>
           <td>{row.result ? <><strong>{percent(row.result.verdict.passRate)}</strong><small>{row.result.verdict.tally.passed}/{row.result.denominator.classified}</small></> : "pending"}</td>
-          <td>{row.result ? compact(row.result.costUSD, " USD") : "—"}</td><td>{row.result ? duration(row.result.durationMs) : "—"}</td><td>{row.result ? `${row.result.denominator.observed}/${row.result.denominator.expected}` : "—"}</td>
+          <td>{row.result ? compact(row.result.costUSD, " USD") : "—"}</td>
+          <td>{!row.result ? "—" : hasTimingSplit(row.timing) ? <>
+            <strong>Agent {formatDurationMs(row.timing!.agentDurationMs)}{row.timing!.agentState === "partial" ? ` (${row.timing!.agentSamples}/${row.timing!.observedAttempts})` : ""}</strong>
+            <small>Prepare {formatDurationMs(row.timing!.prepareDurationMs)}{row.timing!.prepareState === "partial" ? ` (${row.timing!.prepareSamples}/${row.timing!.observedAttempts})` : ""}</small>
+          </> : <>
+            <strong>{duration(row.result.durationMs)}</strong>
+            <small>total</small>
+          </>}</td>
+          <td>{row.result ? `${row.result.denominator.observed}/${row.result.denominator.expected}` : "—"}</td>
         </tr>)}</tbody>
       </table></div>
     </section>

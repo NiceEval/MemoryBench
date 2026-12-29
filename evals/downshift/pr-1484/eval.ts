@@ -37,26 +37,16 @@ export default defineEval({
       .send(
         "Your working directory is a checkout of the real downshift repository at the commit where the bug below " +
           "reproduces. Find and fix the bug in the library source.\n\n" +
-          "Bug: `useCombobox`'s input keeps track of a currently highlighted item while its menu is open. When " +
-          "the input loses focus (blurs) while the menu is open, downshift is supposed to distinguish between two " +
-          "very different situations. If the user deliberately moved focus away — clicking somewhere else on the " +
-          "page, or tabbing to the next focusable element — that counts as confirming their choice, so the " +
-          "currently highlighted item should be auto-selected as the input blurs. But if focus left the input " +
-          "only because the user switched to a different browser tab or window (so focus leaves the document " +
-          "entirely, with no other element on the page actually receiving it), that is not a deliberate choice " +
-          "and should NOT auto-select anything — the menu should just close, leaving the selection untouched. " +
-          "Currently, the blur handler doesn't make this distinction at all: it always behaves as though the user " +
-          "clicked/tabbed away, so switching tabs while an item is highlighted incorrectly selects that item, " +
-          "even though the user never interacted with the page to confirm it.\n\n" +
-          "Concretely: open the combobox's menu, highlight an item (without clicking it), then blur the input in " +
-          "a way that mirrors a tab-switch — i.e. the blur event's `relatedTarget` is `null`, since no other " +
-          "element on the page gains focus. The menu should close and the highlighted item should NOT become the " +
-          "selected item. Blurring in a way that does have a `relatedTarget` (focus genuinely moving to another " +
-          "element) should keep behaving exactly as it already does today — that path is correct and shouldn't " +
-          "change.\n\n" +
-          "Environment notes: dependencies are already installed (Node, npm). You can scope the existing Jest " +
-          "suite to whatever file you're iterating on with `npx kcd-scripts test --no-watch <path-to-file>`. Fix " +
-          "the library source (in the `useCombobox` hook); do not just add workarounds in test files.",
+          "Bug: in `useCombobox`, when the menu is open and an item is highlighted, losing focus on the input " +
+          "should distinguish between two situations. If the user deliberately moved focus to another element on " +
+          "the page (e.g. clicking elsewhere or tabbing away), auto-selecting the highlighted item is expected. " +
+          "However, if focus leaves the document entirely — such as switching to another browser tab or window, " +
+          "where the blur event's `relatedTarget` is `null` — the menu should close without auto-selecting the " +
+          "highlighted item. Currently, switching away from the document still selects whichever item happened " +
+          "to be highlighted.\n\n" +
+          "Expected behavior: when the menu is open with an item highlighted and the input blurs with " +
+          "`relatedTarget: null`, close the menu and leave `selectedItem` unchanged. Blurring when focus moves " +
+          "to another element (non-null `relatedTarget`) should keep its existing behavior.",
       );
 
     await t.sandbox.writeText("src/hooks/useCombobox/__tests__/getInputProps.test.js", hiddenGetInputProps);

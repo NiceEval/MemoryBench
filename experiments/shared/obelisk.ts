@@ -15,7 +15,7 @@ import type { SandboxAction, SandboxCommand } from "niceeval/sandbox";
  * Sandbox 必须真正复用（非 root、`lifetimeMs` 覆盖整条 lane），否则中途换容器会丢掉历史会话。
  */
 
-/** npm registry 上 `@obelisk-apps/cli` 当前最新版本；建镜像安装步骤与结果 flags 共用这一处。 */
+/** npm registry 上 `@obelisk-apps/cli` 固定版本；Before Cache 安装步骤与结果 flags 共用这一处。 */
 export const OBELISK_VERSION = "0.2.2";
 const OBELISK_SKILL_REVISION = "f618952b1e366a2cc7b86525347fafd654091854";
 
@@ -43,15 +43,9 @@ export function obeliskFlags(): Record<string, string> {
 }
 
 /**
- * 归档目录挪到 `$HOME` 之外的 `/opt`：跨 Attempt 记忆本来就是记忆条件自己的职责（与 mempal
- * 的 host 侧 checkpoint 同构）。选 `/opt` 而不是 `$HOME` 下的子目录不是因为 `/opt` 有什么
- * 特殊豁免——两者现在都会跨题间 reset 存活（见文件头「已修：执行身份根因修正」段，`/opt` 与
- * `$HOME` 之前"看起来都不存活"是同一个根因：容器压根没有被复用）——纯粹是保持路径固定、
- * 不与 codex 自己管理的 `~/.codex/sessions` 目录混在一起，也不用担心 codex 未来的版本清理
- * 或改写 `$HOME` 下这个子路径。`/usr/local`、`/usr/bin`（`obeliskProbe()` 探测的落点，CLI
- * 本身已烘进镜像）在同一台物理沙箱内同样持续可见，`/opt/obelisk-session-archive` 额外在
- * 镜像构建期 `chown` 给了 `node`（见 `scripts/obelisk-docker/Dockerfile`），运行时以 node
- * 身份写入不受权限阻挡。
+ * 会话归档放在 `$HOME/.obelisk-session-archive`（独立于 `~/.codex/sessions`）：
+ * Eval Group 复用同一台物理容器时 `$HOME` 会跨 Attempt 保留，而 Codex Adapter 启动时会重置
+ * `~/.codex/sessions`，因此用独立子目录保存已归档的 rollout jsonl，并在每次回合前后还原/回存。
  */
 const SESSION_ARCHIVE_DIR = "$HOME/.obelisk-session-archive";
 
@@ -93,17 +87,9 @@ export function obeliskRestoreSessions(): SandboxCommand {
 }
 
 /**
- * Sandbox 级 `.setup()`：每台物理沙箱只跑一次，薄探测——只验证派生镜像里已经烘好的 obelisk
- * 二进制版本对不对，不在这里装任何东西。与 remem 侧 `rememPrepare()` 同一个思路（remem 验证
- * Docker 镜像里烘好的二进制，这里验证同一件事）。
- *
- * **2026-08-04 由「装」改成「探」**：此前这里用 `npm install -g` 在运行时把 CLI 装进
- * `/usr/local`，是因为当时镜像没有声明非 root 执行身份，`npm install -g` 可以直接以 root
- * 写系统目录。补上 `USER node`（见 `scripts/obelisk-docker/Dockerfile`）后，容器默认执行
- * 身份变成 node，而 `/usr/local/lib/node_modules`、`/usr/local/bin`、`/usr/bin` 都只有
- * root 可写——运行时再跑 `npm install -g` 会直接 permission denied。修法是把安装本身挪进
- * Dockerfile 构建期（那时还是 root），这里的 `.setup()` 退化成纯探测，与 remem 记忆条件的
- * 架构完全对齐。
+ * Sandbox 级声明式 Before Cache 步骤：以 `node` 身份确保 `/usr/local/bin/obelisk` 已安装为固定版本
+ * `OBELISK_VERSION`（前序 `memorybenchBaseSetup` 已将 `/usr/local` 授权给 `node`），缺失时通过
+ * `npm install -g --prefix /usr/local` 安装并校验版本。
  *
  * 不在这里代 agent 建索引或跑 `obelisk --build`——首次索引和后续查询都是被测 Skill 该教会
  * agent 自己做的事，属于记忆条件本身，不是环境准备。

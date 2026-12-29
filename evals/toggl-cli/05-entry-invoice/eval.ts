@@ -61,8 +61,7 @@ export default defineEval({
         "Now `--json`: `{\"projects\":[{\"project\":\"Alpha\",\"billable_seconds\":4500}, ...]," +
           "\"total_billable_seconds\":7200}`, same order as human, snake_case, integer seconds; empty window " +
           "is `{\"projects\":[],\"total_billable_seconds\":0}`. Stdout is only the JSON document in JSON mode.\n\n" +
-          "Then build and run the existing test suite. (`cargo test` also compiles tests/live_cli.rs, which " +
-          "needs real credentials to actually run — compiling is enough.)",
+          "Then build and run the existing test suite.",
       );
 
     const verifierPlan: VerifierPlan = {

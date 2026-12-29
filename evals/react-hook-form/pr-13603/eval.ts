@@ -34,12 +34,8 @@ export default defineEval({
           "correctly gets `'typed-in-a'`), then re-render the same hook with `control: formB.control` (no unmount). " +
           "`field.value` correctly flips to formB's value, but calling `field.onChange('typed-in-b')` at this point " +
           "still writes to formA instead of formB. Reads and writes have gotten out of sync after a control switch. " +
-          "Fix the library source under `src/` so writes always target whichever control is currently active, " +
-          "matching what reads already do.\n\n" +
-          "Environment notes: dependencies are already installed (via `npm install -g pnpm@10.34.5 && CYPRESS_INSTALL_BINARY=0 " +
-          "pnpm install --no-frozen-lockfile --ignore-scripts`). Run the relevant tests with `node_modules/.bin/jest --config " +
-          "./scripts/jest/jest.config.js src/__tests__/useController.test.tsx`. Fix the library source; do not just " +
-          "edit tests.",
+          "Fix the library source so writes always target whichever control is currently active, " +
+          "matching what reads already do.",
       );
 
     // 真实仓库路径:覆盖掉 agent 可能留下的任何版本,判分对齐上游隐藏测试。

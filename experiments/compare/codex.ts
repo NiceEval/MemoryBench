@@ -3,8 +3,8 @@ import { dockerSandbox } from "niceeval/sandbox";
 import { codexAgent } from "niceeval/adapter";
 import { CODEX_BASE_IMAGE, memorybenchBaseSetup } from "../shared/sandbox-base.ts";
 
-// compare 组的另一半:同模型(gpt-5.6-luna)下的 codex,作为「没有 tape 那套记忆机制」的对照。
-// bub(tape)在记忆题上若稳定高于 codex,就是 tape 价值的证据。
+// compare 组的 Codex 无记忆基线：同模型（gpt-5.6-luna）下与 mempal / obelisk / remem 记忆变体
+// 以及 Bub 无记忆基线（compare/bub）对照。
 export default defineExperiment({
   evals: ["react-hook-form/", "react-datepicker/", "downshift/", "react-tooltip/", "yet-another-react-lightbox/", "toggl-cli/"],
   description: "codex · gpt-5.6-luna",
@@ -12,16 +12,13 @@ export default defineExperiment({
   adapter: codexAgent({ checkEndpoint: true }),
   flags: { memory: "baseline" },
   model: "gpt-5.6-luna", // → ctx.model → niceeval codex adapter 写进 config.toml 的 model 行
-  // Eval Group 拥有复用边界；派生镜像只修复非 root Node runtime 安装权限。
+  // 从 NiceEval 官方 Codex 镜像起步，经 memorybenchBaseSetup("codex") Before Cache 收敛公共工具与权限。
   sandbox: dockerSandbox({ source: { type: "image", image: CODEX_BASE_IMAGE }, lifetimeMs: 60 * 60_000 })
     .before(memorybenchBaseSetup("codex")),
   // 代理(base_url + key)走 .env,由 niceeval codex adapter 配成自定义 model_provider(wire_api=responses)
   earlyExit: false,
-  // 每个 Eval Group 内串行复用一台 Sandbox，6 个 Group 彼此并行。
-  // One long-lived Sandbox per compare maximizes physical reuse; the repo cap is 10.
+  // 单实验内保持 1 条并发 lane 依次推进各 Eval Group，最大化物理 Sandbox 复用；全局多实验上限为 10。
   maxConcurrency: 1,
-  // 与 claude 组对齐(重型题 mvn build / pytest 可能超 10 分钟),消除条件间超时偏置。
-  // toggl-cli chain evals explicitly need a 30-minute agent deadline; keep the
-  // experiment ceiling aligned so it does not truncate their per-eval timeout.
+  // 与其它 compare 实验对齐，避免重型题与 toggl-cli 链式题（单题 timeoutMs: 1_800_000）被实验上限截断。
   timeoutMs: 1_800_000,
 });

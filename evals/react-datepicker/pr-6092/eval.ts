@@ -50,11 +50,7 @@ export default defineEval({
           "rendered in the requested position.\n\n" +
           "When multiple months are shown at once (via the `monthsShown` prop) and `monthHeaderPosition` is " +
           "\"middle\" or \"bottom\", each rendered month must get its own independent header in its own " +
-          "container — not one shared header for the whole calendar.\n\n" +
-          "Environment notes: this is a Node/TypeScript project managed with Yarn (Berry) via Corepack; " +
-          "dependencies are already installed (re-run `corepack enable && yarn install --immutable` if you " +
-          "ever need to). Tests use Jest — run a single file with `node_modules/.bin/jest <path>`. Fix the " +
-          "library source under `src/`; do not just add workarounds in test files.",
+          "container — not one shared header for the whole calendar.",
       );
 
     await t.sandbox.writeText("src/test/month_header_position.test.tsx", hiddenMonthHeaderPosition);

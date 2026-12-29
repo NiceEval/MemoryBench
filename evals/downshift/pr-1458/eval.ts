@@ -33,24 +33,12 @@ export default defineEval({
         "Your working directory is a checkout of the real downshift repository (the accessible dropdown/combobox " +
           "primitive library) at the commit where the bug below reproduces. Find and fix the bug in the library " +
           "source.\n\n" +
-          "Bug: downshift ships a `useMultipleSelection` hook for building multi-select widgets (e.g. a tag input " +
-          "where each selected item renders as its own focusable chip). Each selected-item chip gets keydown " +
-          "handling so that, when that specific chip is focused, pressing Backspace or Delete removes it. " +
-          "Internally the hook tracks which selected item (if any) is currently the focused/active one via an " +
-          "`activeIndex` piece of state; `activeIndex` is `-1` whenever no selected item currently has focus. The " +
-          "reducer's handling of the Backspace/Delete keydown action does not check `activeIndex` at all before " +
-          "acting — it just goes ahead and removes an item (or, in edge cases, ends up duplicating item removal " +
-          "logic) using whatever `activeIndex` happens to hold, including `-1` or a stale index left over from a " +
-          "previous interaction. As a result, dispatching a Backspace/Delete keydown on a selected-item chip that " +
-          "does NOT currently have focus can still incorrectly mutate the selected-items list — items can be " +
-          "removed (or the internal bookkeeping otherwise corrupted) even though the user never focused that chip " +
-          "before pressing the key. The correct behavior is that Backspace/Delete keydown on a selected item " +
-          "should only remove anything when an item is actually focused/active (i.e. only when `activeIndex` " +
-          "points at a real, currently-focused selected item) — if nothing is focused, the keydown should be a " +
-          "no-op and the selected items should be left completely unchanged.\n\n" +
-          "Environment notes: dependencies are already installed (Node, npm). You can scope the existing Jest " +
-          "suite to whatever file you're iterating on with `npx kcd-scripts test --no-watch <path-to-file>`. Fix " +
-          "the library source; do not just add workarounds in test files.",
+          "Bug: in `useMultipleSelection`, pressing Backspace or Delete on a selected-item chip is supposed to " +
+          "remove that item only when a selected item is currently active/focused (i.e., `activeIndex` is not " +
+          "`-1`). Currently, dispatching a Backspace or Delete keydown on a selected-item chip when no selected " +
+          "item is active/focused still mutates the `selectedItems` list (removing or corrupting items). " +
+          "Expected behavior: when no selected item is currently active/focused, Backspace and Delete keydowns " +
+          "on selected items should be a no-op and leave `selectedItems` unchanged.",
       );
 
     await t.sandbox.writeText("src/hooks/useMultipleSelection/__tests__/getSelectedItemProps.test.js", hiddenGetSelectedItemProps);

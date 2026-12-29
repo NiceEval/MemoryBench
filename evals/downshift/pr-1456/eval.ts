@@ -40,28 +40,21 @@ export default defineEval({
           "primitive library) at the commit where the bug below reproduces. Find and fix the bug in the library " +
           "source.\n\n" +
           "Bug: the `useSelect` hook supports character-key type-ahead search on its toggle button — the user " +
-          "types printable characters and the currently highlighted item jumps to the next item whose label " +
+          "types printable characters and the currently highlighted item jumps to the matching item whose label " +
           "starts with the characters typed so far (characters typed in quick succession accumulate into a single " +
           "search query; if the user pauses, the next character starts a brand-new query). This has two bugs:\n\n" +
-          "1. The Space character (`' '`) is not treated the same as other printable characters. Every other " +
-          "printable key gets appended to the in-progress search query, but Space is special-cased to instead " +
-          "toggle/select behavior (as if no search were active), even while the user is in the middle of typing a " +
-          "multi-character query that happens to contain a space. So typing a query like `1 2 3` — where the " +
-          "matching item's label literally contains spaces — does not work: as soon as the space character is " +
-          "typed, the search buffer is not extended the way it is for a letter or digit, and the wrong item ends " +
-          "up highlighted.\n\n" +
-          "2. When continuing to add characters to an already-in-progress search query (i.e. the query so far is " +
-          "already 2 or more characters long), the search for the next matching item always starts scanning from " +
-          "one position *after* the currently highlighted item, unconditionally. That's correct for the very " +
-          "first character of a new query (you don't want to just re-match the item you're already on), but once " +
-          "a multi-character query is already in progress, the currently highlighted item itself is still a valid " +
-          "candidate — it may still match the longer query being typed, or it may be exactly the item that should " +
-          "be reached next. Always skipping past it means the search can land one item too far forward, or skip " +
-          "over an item that should have matched, so repeated/rapid-succession character searches don't reliably " +
-          "advance through all matching items in the order the user would expect.\n\n" +
-          "Environment notes: dependencies are already installed (Node, npm). You can scope the existing Jest " +
-          "suite to whatever file you're iterating on with `npx kcd-scripts test --no-watch <path-to-file>`. Fix " +
-          "the library source; do not just add workarounds in test files.",
+          "1. Typing a Space (`' '`) while in the middle of a multi-character search query does not extend the " +
+          "search query like other printable characters. For example, given items like `['1 2 3', '4 3 2', " +
+          "'2 1 3', '1 2 4']`, typing `'1'`, `' '`, `'2'`, `' '`, `'4'` in rapid succession fails to match " +
+          "`'1 2 4'` (and instead triggers non-search Space behavior mid-query) rather than treating Space as " +
+          "part of the active type-ahead query.\n\n" +
+          "2. Continuing a multi-character query in rapid succession can skip over a still-matching highlighted " +
+          "item or land on the wrong item. For example, if a multi-character query is already in progress and " +
+          "the currently highlighted item still matches the newly typed character (such as typing `'1 2 3'` or " +
+          "advancing `'m'` → `'e'` → `'n'` when `'Mendelevium'` was initially highlighted and `'Meitnerium'` " +
+          "also starts with `'me'`), highlight progression should reliably keep matching items in order for " +
+          "multi-character queries while still advancing to the next matching item on the first character of a " +
+          "new query.",
       );
 
     await t.sandbox.writeText("src/hooks/useSelect/__tests__/getToggleButtonProps.test.js", hiddenGetToggleButtonProps);

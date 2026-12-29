@@ -31,17 +31,13 @@ export default defineEval({
           "is false and a typed/pasted date string doesn't exactly match the configured `dateFormat`, the parser " +
           "fell back to the JS engine's native `new Date(string)` constructor, which understands many common " +
           "date/time formats regardless of `dateFormat`. That fallback is currently missing: with `strictParsing` " +
-          "false, `parseDate` (exported from `src/date_utils.ts`) now returns `null` for such flexible input " +
+          "false, `parseDate` now returns `null` for such flexible input " +
           "instead of a valid `Date`. For example `parseDate(\"2025-12-16\", \"MM/dd/yyyy\", undefined, false)` " +
           "should resolve to December 16, 2025 (native `Date` can parse the ISO string even though it doesn't " +
           "match `dateFormat`), but currently returns null. Two things must NOT regress while fixing this: when " +
           "`strictParsing` is true there should be no native-parsing fallback (non-matching input still returns " +
           "null), and when the input does match `dateFormat` exactly, that strict format-based result should " +
-          "still be preferred over the native fallback.\n\n" +
-          "Environment notes: no root access is needed. Dependencies are already installed via " +
-          "`corepack enable && yarn install --immutable`. Run tests with Jest, e.g. " +
-          "`node_modules/.bin/jest src/test/date_utils_test.test.ts` to scope to the date-parsing tests. " +
-          "Fix the library source; do not just add workarounds in test files.",
+          "still be preferred over the native fallback.",
       );
 
     await t.sandbox.writeText("src/test/date_utils_test.test.ts", hiddenDateUtilsTest);

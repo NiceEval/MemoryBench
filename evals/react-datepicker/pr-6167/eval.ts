@@ -38,12 +38,7 @@ export default defineEval({
           "container the caller rendered `DatePicker` into. The fix should make the input container a direct " +
           "child of the render container in the `withPortal` case too, with no extra wrapping element in " +
           "between (the portaled calendar content itself still renders elsewhere via React's portal mechanism — " +
-          "only the unnecessary wrapper around the input container should go away).\n\n" +
-          "Environment notes: no root access is needed. Dependencies are already installed via " +
-          "`corepack enable && yarn install --immutable`. Run tests with Jest, e.g. " +
-          "`node_modules/.bin/jest src/test/datepicker_test.test.tsx` to scope to the datepicker component " +
-          "tests. Fix the library source (likely in `src/index.tsx`, wherever the portal render branch builds " +
-          "its returned JSX); do not just add workarounds in test files.",
+          "only the unnecessary wrapper around the input container should go away).",
       );
 
     await t.sandbox.writeText("src/test/datepicker_test.test.tsx", hiddenDatepickerTest);

@@ -30,9 +30,8 @@ export default defineExperiment({
     .before(memorybenchBaseSetup("codex"))
     .before(obeliskProbe()),
   earlyExit: false,
-  // Group 内沿实际执行历史积累 session；不同仓库家族使用独立 Sandbox 并行推进。
+  // Group 内沿实际执行历史积累 session；单实验内串行推进各 Eval Group，全局多实验上限为 10。
   // 当前 Eval Group 不把数组位置解释成业务顺序。
-  // One long-lived Sandbox per compare maximizes physical reuse; the repo cap is 10.
   maxConcurrency: 1,
   // 与 codex baseline/mempal/nowledge 对齐,消除条件间超时偏置;toggl-cli 链式题需要
   // 30 分钟的 agent 超时,实验级上限不能比它更紧。

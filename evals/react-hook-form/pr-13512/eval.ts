@@ -64,12 +64,7 @@ export default defineEval({
           "the group as a whole, which does not match how native HTML radio-group validation behaves.\n\n" +
           "Fix the library source so that when a field has multiple refs (a radio/checkbox group sharing one " +
           "name), the native `setCustomValidity()` call — both for setting a message and for clearing it — is " +
-          "applied to every ref in that group, not just the first one. Do not just add workarounds in test " +
-          "files.\n\n" +
-          "Environment notes: dependencies are already installed (via `npm install -g pnpm@10.34.5 && " +
-          "CYPRESS_INSTALL_BINARY=0 pnpm install --no-frozen-lockfile --ignore-scripts`). Run the relevant tests " +
-          "with `node_modules/.bin/jest --config ./scripts/jest/jest.config.js " +
-          "src/__tests__/logic/validateField.test.tsx`. Fix the library source; do not just edit tests.",
+          "applied to every ref in that group, not just the first one.",
       );
 
     // 真实仓库路径:覆盖掉 agent 可能留下的任何版本,判分对齐上游隐藏测试。

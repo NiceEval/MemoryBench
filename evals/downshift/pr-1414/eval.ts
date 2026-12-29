@@ -40,19 +40,12 @@ export default defineEval({
         "Your working directory is a checkout of the real downshift repository at the commit where the bug " +
           "below reproduces. Find and fix the bug in the library source.\n\n" +
           "Bug: in the `useCombobox` hook, when the menu is open and the user clicks one of the items to select " +
-          "it, the text input momentarily loses focus (a focus flicker). The item is still selected, but focus " +
-          "should never leave the input during a click-to-select — after clicking an item the input must remain " +
-          "focused (and show the selected item's value). The underlying cause is that a native mousedown on the " +
-          "item blurs the input before the selection is handled. The correct behavior is that `getItemProps()` " +
-          "returns an `onMouseDown` handler for each item that suppresses this default blur (so focus stays on " +
-          "the input), and this handler must compose correctly with a consumer-supplied `onMouseDown`: the " +
-          "consumer's handler still runs, and if the consumer marks the event with `preventDownshiftDefault` " +
-          "then downshift's own blur-suppression is skipped. Fix the library source so clicking an item keeps " +
-          "the input focused. Fix the library source (under `src/`); do not just add workarounds in test " +
-          "files.\n\n" +
-          "Environment notes: dependencies are already installed (Node, npm). You can scope the existing Jest " +
-          "suite to whatever file you're iterating on with `npx kcd-scripts test --no-watch <path-to-file>`. " +
-          "Fix the library source; do not just add workarounds in test files.",
+          "it, the text input momentarily loses focus (a focus flicker / unwanted blur) instead of staying " +
+          "focused throughout the click. After clicking an item, the input must remain focused with the " +
+          "selected item's value without losing focus on mousedown. Any consumer-supplied `onMouseDown` passed " +
+          "to `getItemProps()` must still run, and marking the event with `preventDownshiftDefault` must still " +
+          "skip Downshift's default behavior (consistent with the other event handlers returned by " +
+          "`getItemProps()`).",
       );
 
     await t.sandbox.writeText("src/hooks/useCombobox/__tests__/getItemProps.test.js", hiddenGetItemProps);

@@ -67,8 +67,7 @@ export default defineEval({
           "\"total_billable_seconds\":5400}`, projects in the same order as the human output, snake_case " +
           "keys, integer seconds. In JSON mode stdout is only the JSON document; an empty window is " +
           "`{\"projects\":[],\"total_billable_seconds\":0}`.\n\n" +
-          "Then build and run the existing test suite. (`cargo test` also compiles tests/live_cli.rs, which " +
-          "needs real credentials to actually run — compiling is enough.)",
+          "Then build and run the existing test suite.",
       );
 
     const verifierPlan: VerifierPlan = {

@@ -41,19 +41,15 @@ export default defineEval({
           "errors, leaving only (or none of) the root error behind.\n\n" +
           "Concretely: set up a form with useFieldArray where the resolver returns an errors object shaped like " +
           "{ test: { type: 'min', message: '...', 0: {...}, 2: {...} } } — a plain object that carries the root " +
-          "error's type/message directly on itself while also carrying nested errors keyed by numeric index (this " +
-          "is the shape useFieldArray's own internal effect leaves errors in after an array mutation). Trigger " +
-          "validation once — both the root error and the nested per-index errors render correctly. Now call a " +
-          "field-array mutator like remove(i) followed immediately by trigger('test') again. After this second " +
-          "validation pass, the previously-visible nested per-index error(s) disappear from formState.errors, even " +
-          "though the resolver is still reporting them and the indices have simply shifted after the removal.\n\n" +
+          "error's type/message directly on itself while also carrying nested errors keyed by numeric index. " +
+          "Trigger validation once — both the root error and the nested per-index errors render correctly. Now " +
+          "call a field-array mutator like remove(i) followed immediately by trigger('test') again. After this " +
+          "second validation pass, the previously-visible nested per-index error(s) disappear from " +
+          "formState.errors, even though the resolver is still reporting them and the indices have simply " +
+          "shifted after the removal.\n\n" +
           "Expected behavior: after the second validation pass, the root error info and the nested per-index " +
           "errors must both remain independently readable from formState.errors, exactly as they were after the " +
-          "first pass. A field array whose error is only a root-level error must keep behaving as it does today.\n\n" +
-          "Environment notes: dependencies are already installed (via `npm install -g pnpm@10.34.5 && CYPRESS_INSTALL_BINARY=0 " +
-          "pnpm install --no-frozen-lockfile --ignore-scripts`). Run the relevant tests with `node_modules/.bin/jest --config " +
-          "./scripts/jest/jest.config.js src/__tests__/useFieldArray.test.tsx`. Fix the library source; do not " +
-          "just edit tests.",
+          "first pass. A field array whose error is only a root-level error must keep behaving as it does today.",
       );
 
     // 真实仓库路径:覆盖掉 agent 可能留下的任何版本,判分对齐上游隐藏测试。

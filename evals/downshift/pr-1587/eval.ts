@@ -31,25 +31,15 @@ export default defineEval({
       .send(
         "Your working directory is a checkout of the real downshift repository at the commit where the bug below " +
           "reproduces. Find and fix the bug in the library source.\n\n" +
-          "Bug: downshift's `useCombobox` and `useSelect` hooks both accept an `isItemDisabled(item, index)` prop " +
-          "that marks certain items as disabled — disabled items are supposed to be skipped during keyboard " +
-          "navigation and are never selectable. Separately, both hooks accept `initialHighlightedIndex` and " +
-          "`defaultHighlightedIndex` props that control which item is highlighted the first time the menu opens " +
-          "(`initialHighlightedIndex` seeds the very first open only; `defaultHighlightedIndex` is the fallback " +
-          "used whenever there's no other value to highlight, e.g. on every open where nothing else was " +
-          "selected). The logic that computes this initial highlight on open currently reads " +
-          "`initialHighlightedIndex` / `defaultHighlightedIndex` and returns whichever one applies without ever " +
-          "consulting `isItemDisabled` — so if the configured index happens to point at an item the caller has " +
-          "marked disabled, the menu still opens with that disabled item highlighted, exactly as if it weren't " +
-          "disabled at all. Expected behavior: opening the menu should never initially highlight a disabled item. " +
-          "If `initialHighlightedIndex` points at a disabled item, it should be skipped (falling through to " +
-          "`defaultHighlightedIndex` if that one points at a non-disabled item, otherwise falling through to " +
-          "whatever the next rule in the existing fallback chain is). Likewise, if `defaultHighlightedIndex` " +
-          "points at a disabled item, it should not be used as the initial highlight either.\n\n" +
-          "Environment notes: dependencies are already installed (Node, npm). You can scope the existing Jest " +
-          "suite to whatever file you're iterating on with `node_modules/.bin/jest <path-to-file>` (or " +
-          "`npx kcd-scripts test --no-watch <path-to-file>`). Fix the library source; do not just add " +
-          "workarounds in test files.",
+          "Bug: downshift's `useCombobox` and `useSelect` hooks accept an `isItemDisabled(item, index)` prop to " +
+          "mark items as disabled, as well as `initialHighlightedIndex` and `defaultHighlightedIndex` props to " +
+          "control which item is highlighted when the menu opens. Currently, if `initialHighlightedIndex` or " +
+          "`defaultHighlightedIndex` points to an item marked disabled by `isItemDisabled`, opening the menu " +
+          "still highlights that disabled item.\n\n" +
+          "Expected behavior: opening the menu should never initially highlight a disabled item. If " +
+          "`initialHighlightedIndex` points at a disabled item, it should be skipped (falling through to " +
+          "`defaultHighlightedIndex` if that item is enabled, or to the existing fallback behavior). Likewise, " +
+          "if `defaultHighlightedIndex` points at a disabled item, it must not be highlighted on open.",
       );
 
     await t.sandbox.writeText("src/hooks/useCombobox/__tests__/props.test.js", hiddenProps);

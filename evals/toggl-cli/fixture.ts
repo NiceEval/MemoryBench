@@ -8,6 +8,7 @@ import {
 } from "niceeval/sandbox";
 import { dependencyInstall } from "../../plugins/dependency-install.ts";
 import { gitRepository } from "../../plugins/git-checkout.ts";
+import { sandboxEnvironmentNotes } from "../../plugins/sandbox-agents-md.ts";
 
 const REPO_URL = "https://github.com/CorrectRoadH/toggl-cli.git";
 
@@ -173,7 +174,16 @@ const installDependencies = dependencyInstall({
   commands: [warmDependencies],
 });
 
-/** Check out the common base, then warm Cargo per Attempt. */
+const environmentNotes = sandboxEnvironmentNotes({
+  id: "toggl-cli",
+  notes: [
+    "The Rust toolchain and Cargo dependency build cache are already installed.",
+    "`cargo test` also compiles `tests/live_cli.rs`, which requires real Toggl credentials to execute at runtime; compiling it is sufficient, and those live tests do not need to pass.",
+  ],
+});
+
+/** Check out the common base, warm Cargo, then append environment notes to AGENTS.md. */
 export const prepareRepo = sandboxLayer()
   .before(repository.checkout({ commit: BASE_COMMIT, acceptCohortObjectVisibility: true }))
-  .before(installDependencies);
+  .before(installDependencies)
+  .before(environmentNotes);

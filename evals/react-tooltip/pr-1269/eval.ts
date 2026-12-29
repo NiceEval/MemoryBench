@@ -50,12 +50,7 @@ export default defineEval({
           "anchor onto the tooltip element itself. After the normal close-delay has elapsed, the tooltip should " +
           "still be in its fully-open state (carrying its 'show' styling class), not in a closing/closed state — " +
           "the pointer being over the tooltip body should suppress the close that would otherwise happen after " +
-          "leaving the anchor.\n\n" +
-          "Environment notes: no root access is needed. Dependencies are already installed via `npm install -g " +
-          "yarn@1.22.22 && yarn install --ignore-scripts --ignore-engines`. Run tests with Jest, e.g. `node_modules/.bin/jest " +
-          "src/test/tooltip-interaction-behavior.spec.js` to scope to the relevant interaction-behavior tests. " +
-          "Fix the library source (likely in the tooltip component and/or its event-handling hook under " +
-          "`src/components/Tooltip/`); do not just add workarounds in test files.",
+          "leaving the anchor.",
       );
 
     await t.sandbox.writeText("src/test/tooltip-interaction-behavior.spec.js", hiddenTooltipInteractionBehavior);

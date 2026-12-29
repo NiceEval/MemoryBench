@@ -41,26 +41,18 @@ export default defineEval({
         "Your working directory is a checkout of the real react-tooltip repository at the commit where the " +
           "feature gap below applies. Implement it in the library source.\n\n" +
           "Feature request: react-tooltip positions its tooltip relative to an anchor element using a requested " +
-          "`place` prop (e.g. `top`, `bottom`, `left`, `right`), but when there isn't enough room in that " +
-          "direction the positioning logic automatically flips the tooltip to whichever side it actually fits, " +
-          "so the side the tooltip ends up rendered on can differ from what was requested. The library computes " +
-          "this actual, final placement internally (it needs it to calculate the inline pixel styles that " +
-          "position the tooltip and its arrow), but that computed value is never exposed anywhere a consumer " +
-          "could use it -- it's used once to derive coordinates and then discarded.\n\n" +
+          "`place` prop (e.g. `top`, `bottom`, `left`, `right`), and automatically flips the tooltip to another " +
+          "side when there isn't enough room in the requested direction. However, consumers currently have no " +
+          "way to tell from the rendered DOM which side the tooltip actually ended up on.\n\n" +
           "Add a CSS class to the tooltip's root DOM element that reflects the actual computed placement, and " +
           "keep it in sync whenever the tooltip recomputes its position (e.g. across re-renders, anchor " +
           "changes, or content/size changes). This lets consumers write placement-specific CSS overrides " +
-          "(arrow direction, offsets, etc.) for tooltips that may auto-flip -- so the class name itself is part " +
-          "of the public API here and must be exactly `react-tooltip__place-<placement>`, with `<placement>` " +
+          "(arrow direction, offsets, etc.) for tooltips that may auto-flip — so the class name itself is part " +
+          "of the public API and must be exactly `react-tooltip__place-<placement>`, with `<placement>` " +
           "being `top`, `bottom`, `left`, or `right`: whatever the tooltip actually resolved to, not " +
           "necessarily the requested `place` prop. Exactly one such class should be on the element at a time " +
-          "(no stale placement classes left behind), and one should already be there the moment the tooltip " +
-          "first renders, so it doesn't flash unstyled before the first flip decision.\n\n" +
-          "Environment notes: no root access is needed. Dependencies are already installed via `npm install -g " +
-          "yarn@1.22.22 && yarn install --ignore-scripts --ignore-engines`. Run tests with Jest, e.g. `node_modules/.bin/jest " +
-          "src/test/utils.spec.js` to scope to the relevant utility tests. The position-computation logic lives " +
-          "under `src/utils/`, and the tooltip component that renders the root element lives under " +
-          "`src/components/Tooltip/`. Fix the library source; do not just add workarounds in test files.",
+          "(no stale placement classes left behind), and one should already be present on initial render so it " +
+          "does not flash unstyled before the first flip decision.",
       );
 
     await t.sandbox.writeText("src/test/tooltip-place-class.spec.js", hiddenTooltipPlaceClass);

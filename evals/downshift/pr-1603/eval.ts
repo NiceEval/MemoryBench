@@ -44,10 +44,7 @@ export default defineEval({
           "that is not. Fix both hooks so `getItemProps()` always hands back a real boolean for `aria-selected`, " +
           "matching the documented type. (Rendered DOM markup like `aria-selected=\"true\"` is unaffected by this " +
           "bug and unaffected by the fix — this is purely about the type of the value in the JS props object " +
-          "returned by `getItemProps()`.)\n\n" +
-          "Environment notes: dependencies are already installed (Node, npm). You can scope the existing Jest " +
-          "suite to whatever file you're iterating on with `npx kcd-scripts test --no-watch <path-to-file>`. Fix " +
-          "the library source; do not just add workarounds in test files.",
+          "returned by `getItemProps()`.)",
       );
 
     await t.sandbox.writeText("src/hooks/useCombobox/__tests__/getItemProps.test.js", hiddenUseComboboxGetItemProps);

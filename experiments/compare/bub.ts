@@ -19,19 +19,13 @@ export default defineExperiment({
   flags: { memory: "baseline" },
   model: "gpt-5.6-luna", // 两边钉同一个模型,差异才归因到 agent / 记忆机制
   evals: ["react-hook-form/", "react-datepicker/", "downshift/", "react-tooltip/", "yet-another-react-lightbox/", "toggl-cli/"],
-  // 官方 Bub r2 虽声明 USER node，但 /usr/local 仍归 root，lightbox 的 Group setup 无法用
-  // `n` 切 Node 版本。派生镜像只补齐非 root Node 工具安装面；上游修复后改回官方常量。
+  // 从 NiceEval 官方 Bub 镜像起步，经 memorybenchBaseSetup("bub") Before Cache 收敛公共工具与 /usr/local 权限。
   sandbox: dockerSandbox({ source: { type: "image", image: BUB_BASE_IMAGE }, lifetimeMs: 60 * 60_000 })
     .before(memorybenchBaseSetup("bub")),
-  // 注:workspace(starter repo)上传 + 装依赖不在这儿 —— 那属于「eval 在什么上面干活」,
-  // 写在各 eval 的 test(t) 里(t.sandbox.uploadDirectory + runCommand)。experiment 只管怎么跑。
+  // 注:各题仓库检出、依赖安装与环境说明属于 Eval 自身准备，声明在各题组的 fixture.ts `.before()` 中；experiment 只管怎么跑。
   earlyExit: false, // 要完整通过率分布,以便报 pass^k
-  // 六个 Eval Group 各占一条可复用 lane；Group 内串行，Group 间全部并行。
-  // 全局 10 是多实验共同运行时的资源安全阀，不替代本实验的复用边界。
-  // One long-lived Sandbox per compare maximizes physical reuse; the repo cap is 10.
+  // 单实验内保持 1 条并发 lane 依次推进各 Eval Group，最大化物理 Sandbox 复用；全局 10 是多实验并行时的资源安全阀。
   maxConcurrency: 1,
-  // 与 codex 各条对齐(重型题 mvn build / pytest 可能超 10 分钟),消除条件间超时偏置。
-  // toggl-cli 五条链式题自己声明 timeoutMs: 1_800_000,实验级上限比它紧会把单题超时截短,
-  // 所以这里必须 ≥ 它 —— 原来的 1_200_000 就是在截断它们。
+  // 与 codex 各条对齐，避免重型题与 toggl-cli 链式题（单题 timeoutMs: 1_800_000）被实验级上限截断。
   timeoutMs: 1_800_000,
 });

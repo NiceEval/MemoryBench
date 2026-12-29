@@ -1,10 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "git": {
-    "deploymentEnabled": {
-      "*": false,
-      "2-0": true
-    }
+    "deploymentEnabled": false
   },
   "installCommand": "echo 'skip: 网站构建只读 .niceeval/ 与 website/,不碰本仓库 node_modules'",
   "buildCommand": "bash scripts/vercel-build.sh",

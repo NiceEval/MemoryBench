@@ -26,22 +26,12 @@ export default defineEval({
       .send(
         "Your working directory is a checkout of the real react-hook-form repository at the commit where the bug " +
           "below reproduces. Find and fix the bug in the library source.\n\n" +
-          "Bug: react-hook-form has an internal `flatten` utility that turns a nested form values object into a flat " +
-          "map of dot-separated paths to leaf values (used internally for things like path-based dirty/touched " +
-          "diffing). It decides whether to recurse into a value purely by checking whether the value is a non-null " +
-          "object — it has no special case for `Date` instances. So when a field's value is a `Date`, `flatten` " +
-          "treats it as a plain container and tries to recurse into it. A `Date` instance has no own enumerable " +
-          "properties, so this recursion produces nothing, and the field silently disappears from the flattened " +
-          "output instead of being kept as a single leaf value holding the original `Date`. For example, " +
-          "`flatten({ name: 'Alice', createdAt: new Date('2024-01-01'), age: 30 })` should return an object with a " +
-          "`createdAt` key holding that same `Date`, but the key is missing from the result entirely. The same " +
-          "thing happens when the `Date` is nested inside another object, e.g. a `range: { start, end }` field " +
-          "with `Date` values should flatten to `range.start` / `range.end` keys holding those `Date`s, but those " +
-          "keys go missing too.\n\n" +
-          "Environment notes: dependencies are already installed (Node, pnpm). You can scope the existing Jest " +
-          "suite to whatever file you're iterating on with `node_modules/.bin/jest --config " +
-          "./scripts/jest/jest.config.js <path-to-file>`. Fix the library source; do not just add workarounds in " +
-          "test files.",
+          "Bug: the `flatten` utility (which converts nested form values into a flat map of dot-separated paths " +
+          "to leaf values) silently drops fields whose values are `Date` instances instead of keeping them as " +
+          "leaf values. For example, `flatten({ name: 'Alice', createdAt: new Date('2024-01-01'), age: 30 })` " +
+          "should return an object whose `createdAt` key holds that same `Date`, but `createdAt` is missing " +
+          "from the output. The same happens for nested `Date` fields: `flatten({ range: { start, end }, " +
+          "label: 'year' })` should include `range.start` and `range.end` holding those `Date` instances.",
       );
 
     await t.sandbox.writeText("src/__tests__/utils/flatten.test.ts", hiddenFlatten);

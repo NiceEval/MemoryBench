@@ -8,7 +8,7 @@
     "report:dev": "astro dev --config website/astro.config.mjs",
     "report:build": "astro build --config website/astro.config.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node --test evals/toggl-cli/fixture.test.ts",
+    "test": "node --test evals/toggl-cli/fixture.test.ts plugins/sandbox-agents-md.test.ts website/src/lib/inspection.test.ts",
     "smoke": "niceeval exp --dry=check"
   },
   "devDependencies": {

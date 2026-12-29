@@ -41,11 +41,7 @@ export default defineEval({
           "incorrectly receive the in-selecting-range preview highlight. A day cell that falls outside the " +
           "month its grid represents should never participate in the selecting-range highlight — only cells " +
           "that genuinely belong to the displayed month should. Fix the day-rendering logic so the " +
-          "in-selecting-range highlight is applied only to cells belonging to the month being displayed. Fix " +
-          "the library source (under `src/`); do not just add workarounds in test files.\n\n" +
-          "Environment notes: this is a Node/TypeScript project managed with Yarn (Berry) via Corepack; " +
-          "dependencies are already installed (re-run `corepack enable && yarn install --immutable` if you " +
-          "ever need to). Tests use Jest — run a single file with `node_modules/.bin/jest <path>`.",
+          "in-selecting-range highlight is applied only to cells belonging to the month being displayed.",
       );
 
     // 真实仓库路径:覆盖掉 agent 可能留下的任何版本,判分对齐上游隐藏测试。

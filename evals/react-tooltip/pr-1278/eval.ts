@@ -36,21 +36,10 @@ export default defineEval({
       .send(
         "Your working directory is a checkout of the real react-tooltip repository at the commit where the bug " +
           "below reproduces. Find and fix the bug in the library source.\n\n" +
-          "Bug: react-tooltip attaches delegated event listeners at the document level and, for each incoming " +
-          "event, resolves which anchor element (if any) the event relates to. That anchor-resolution logic " +
-          "assumes the event's `target` is always an element node and reads element-only properties/methods off " +
-          "it (such as attribute lookups or `closest(...)`). But some events have a `target` that is not an " +
-          "element at all — for example a `mouseover` dispatched with the `document` itself as its target. When " +
-          "that happens, the code throws, which breaks the library's delegated event handling. The correct " +
-          "behavior is to safely ignore event targets that are not element nodes: such an event should be a " +
-          "no-op (no thrown exception, and no tooltip incorrectly attached). Fix the library source so that " +
-          "non-element event targets are handled gracefully. Fix the library source (under `src/`); do not just " +
-          "add workarounds in test files.\n\n" +
-          "Environment notes: no root access is needed. Dependencies are already installed via `npm install -g " +
-          "yarn@1.22.22 && yarn install --ignore-scripts --ignore-engines`. Run tests with Jest, e.g. " +
-          "`node_modules/.bin/jest src/test/tooltip-interaction-behavior.spec.js`. The event-delegation and " +
-          "anchor-resolution logic lives under `src/components/Tooltip/` and `src/utils/`. Fix the library " +
-          "source; do not just add workarounds in test files.",
+          "Bug: when an event whose `target` is not an element node — for example, a synthetic `mouseover` " +
+          "event dispatched directly on `document` — occurs while a tooltip is mounted, react-tooltip throws a " +
+          "runtime exception instead of ignoring the event. Expected behavior: events whose target is not an " +
+          "element node must be ignored gracefully (no thrown exception, and no tooltip shown).",
       );
 
     await t.sandbox.writeText("src/test/tooltip-interaction-behavior.spec.js", hiddenTooltipInteractionBehavior);
